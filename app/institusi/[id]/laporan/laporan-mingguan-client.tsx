@@ -151,9 +151,11 @@ export default function LaporanMingguanClient({
           image: { type: 'jpeg', quality: 0.98 },
           html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          // 'css' + 'legacy' menghormati pageBreakInside:avoid pada blok TTD
-          // tanpa memaksa seluruh elemen dipisah (yang bikin konten ke tepi).
-          pagebreak: { mode: ['css', 'legacy'] },
+          // 'avoid-all' membuat html2pdf mencoba TIDAK memotong elemen mana pun
+          // di tengah (menghormati pageBreakInside pada tiap <tr> santri & blok
+          // TTD). 'css' + 'legacy' sebagai pelengkap. Ini mencegah baris santri
+          // maupun tanda tangan terbelah dua halaman.
+          pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
         }
       await html2pdf()
         .set(pdfOpt)
@@ -533,6 +535,8 @@ export default function LaporanMingguanClient({
                               <tr
                                 key={s.santriId}
                                 style={{
+                                  pageBreakInside: "avoid",
+                                  breakInside: "avoid",
                                   background: kosong
                                     ? "#FBEDEA"
                                     : i % 2
@@ -622,12 +626,14 @@ export default function LaporanMingguanClient({
                   ))}
 
                   {/* TTD pengampu. Dibungkus kuat agar tidak terpotong di
-                      batas halaman PDF: pageBreakInside avoid + breakInside
-                      avoid + padding bawah sebagai ruang aman. */}
+                      batas halaman PDF. marginTop besar memberi ruang agar
+                      seluruh blok (tanggal→nama) turun utuh ke halaman baru
+                      bila tidak muat, bukan terpotong di tengah. */}
                   <div
                     style={{
-                      marginTop: '24px',
-                      paddingBottom: '24px',
+                      marginTop: '40px',
+                      paddingTop: '8px',
+                      paddingBottom: '28px',
                       display: 'flex',
                       justifyContent: 'flex-end',
                       pageBreakInside: 'avoid',
