@@ -18,7 +18,7 @@
 
 import { createClient } from '@/utils/supabase/server'
 
-const DEFAULT_MODEL = 'gemini-2.5-flash'
+const DEFAULT_MODEL = 'gemini-2.5-flash-preview-09-2025'
 
 // ------------------------------------------------------------
 // Guard: pastikan pemanggil adalah super admin.
@@ -56,7 +56,6 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
   }
 
   const model = process.env.GEMINI_MODEL || DEFAULT_MODEL
-  console.log('[PERANGKAT] pakai model:', model)
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
 
   const payload = {
@@ -89,6 +88,24 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
     throw new Error('AI tidak mengembalikan teks. Coba ulangi permintaan.')
   }
   return text as string
+}
+
+// ------------------------------------------------------------
+// Bungkus hasil supaya pesan error ASLI ikut terkirim ke klien.
+// Next.js menyensor Error yang di-throw di production (cuma keluar
+// "omitted in production builds"), TAPI nilai yang di-RETURN tidak
+// disensor. Jadi error dikembalikan sebagai data, bukan dilempar.
+// ------------------------------------------------------------
+export type GenResult =
+  | { ok: true; text: string }
+  | { ok: false; error: string }
+
+async function run(fn: () => Promise<string>): Promise<GenResult> {
+  try {
+    return { ok: true, text: await fn() }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
 }
 
 // ============================================================
@@ -191,7 +208,8 @@ Anda HARUS menghasilkan dokumen berformat Markdown dengan struktur PERSIS sepert
 **Daftar Pustaka:**
 - [Beri 2 atau 3 contoh daftar pustaka relevan]`
 
-export async function generateModulAjar(input: ModulInput): Promise<string> {
+export async function generateModulAjar(input: ModulInput): Promise<GenResult> {
+  return run(async () => {
   await assertSuperAdmin()
 
   let jenjangStr = input.jenjang
@@ -212,6 +230,7 @@ export async function generateModulAjar(input: ModulInput): Promise<string> {
   userQuery += `\nPASTIKAN format output menggunakan struktur Markdown persis seperti template Sistem.`
 
   return callGemini(SYS_MODUL, userQuery)
+  })
 }
 
 // ============================================================
@@ -260,7 +279,8 @@ Anda HARUS menghasilkan dokumen berformat Markdown dengan struktur dan urutan ba
 ## DAFTAR PUSTAKA
 [Saran 2-3 referensi daftar pustaka buku atau literatur web yang relevan]`
 
-export async function generateBahanAjar(input: BahanInput): Promise<string> {
+export async function generateBahanAjar(input: BahanInput): Promise<GenResult> {
+  return run(async () => {
   await assertSuperAdmin()
 
   let userQuery = `Tolong buatkan Bahan Ajar berdasarkan parameter berikut:\n\n`
@@ -272,6 +292,7 @@ export async function generateBahanAjar(input: BahanInput): Promise<string> {
   userQuery += `\nPASTIKAN struktur dokumen sama persis dengan urutan: Pendahuluan, Tujuan, Uraian Materi, Rangkuman, Latihan, Tes Formatif, Glosarium, Daftar Pustaka.`
 
   return callGemini(SYS_BAHAN, userQuery)
+  })
 }
 
 // ============================================================
@@ -314,7 +335,8 @@ function getFase(kelas: string): string {
 const SYS_ASESMEN =
   'Anda adalah asisten AI guru profesional Indonesia. Selalu berikan instrumen penilaian berformat profesional dalam Bahasa Indonesia.'
 
-export async function generateAsesmen(input: AsesmenInput): Promise<string> {
+export async function generateAsesmen(input: AsesmenInput): Promise<GenResult> {
+  return run(async () => {
   await assertSuperAdmin()
 
   const isTesTertulis = TIPE_TES_TERTULIS.includes(input.tipe)
@@ -355,6 +377,7 @@ Aturan Format Output:
 Gunakan bahasa Indonesia yang baku dan komunikatif.`
 
   return callGemini(SYS_ASESMEN, promptInstruksi)
+  })
 }
 
 // ============================================================
@@ -389,7 +412,8 @@ ATURAN OUTPUT (WAJIB):
 
 Bahasa: Indonesia baku yang komunikatif dan sesuai jenjang.`
 
-export async function generateMediaInteraktif(input: MediaInput): Promise<string> {
+export async function generateMediaInteraktif(input: MediaInput): Promise<GenResult> {
+  return run(async () => {
   await assertSuperAdmin()
 
   let userQuery = `Buatkan media pembelajaran interaktif (HTML) dengan parameter:\n\n`
@@ -408,6 +432,7 @@ export async function generateMediaInteraktif(input: MediaInput): Promise<string
     .replace(/^\s*```(?:html)?\s*/i, '')
     .replace(/\s*```\s*$/i, '')
     .trim()
+  })
 }
 
 // ============================================================
@@ -446,7 +471,8 @@ ATURAN OUTPUT:
 3. Bahasa Indonesia, tegas, dan sesuai audiens sasaran.
 4. Ringkas — infografis harus mudah dipindai, bukan artikel.`
 
-export async function generateInfografis(input: InfografisInput): Promise<string> {
+export async function generateInfografis(input: InfografisInput): Promise<GenResult> {
+  return run(async () => {
   await assertSuperAdmin()
 
   let userQuery = `Susun brief isi infografis dengan parameter:\n\n`
@@ -459,4 +485,5 @@ export async function generateInfografis(input: InfografisInput): Promise<string
   userQuery += `\nIkuti struktur baku dari Sistem.`
 
   return callGemini(SYS_INFOGRAFIS, userQuery)
+  })
 }

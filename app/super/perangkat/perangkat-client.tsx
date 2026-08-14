@@ -34,6 +34,7 @@ import {
   type MediaInput,
   generateInfografis,
   type InfografisInput,
+  type GenResult,
 } from './actions'
 
 // ------------------------------------------------------------
@@ -180,7 +181,7 @@ async function copyText(text: string) {
 // Hook generator bersama. Fix bug "selalu sukses": server action
 // melempar error, di sini ditangkap ke state `error`.
 // ------------------------------------------------------------
-function useGenerator<T>(action: (input: T) => Promise<string>) {
+function useGenerator<T>(action: (input: T) => Promise<GenResult>) {
   const [loading, setLoading] = useState(false)
   const [raw, setRaw] = useState('')
   const [html, setHtml] = useState('')
@@ -192,11 +193,15 @@ function useGenerator<T>(action: (input: T) => Promise<string>) {
     setRaw('')
     setHtml('')
     try {
-      const out = await action(input)
-      setRaw(out)
-      setHtml(opts?.alreadyHtml ? out : await renderMarkdown(out))
+      const res = await action(input)
+      if (res.ok) {
+        setRaw(res.text)
+        setHtml(opts?.alreadyHtml ? res.text : await renderMarkdown(res.text))
+      } else {
+        setError(res.error)
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal membuat. Coba lagi.')
+      setError(e instanceof Error ? e.message : 'Gagal terhubung ke server. Coba lagi.')
     } finally {
       setLoading(false)
     }
