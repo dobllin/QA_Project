@@ -46,6 +46,10 @@ const primaryBtn =
 const toolBtn =
   'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-forest-800 border border-line rounded-lg hover:bg-cream-200/60 transition'
 
+// Tombol utama: jalur cetak native, hasilnya paling rapi.
+const toolBtnUtama =
+  'inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-cream-50 bg-forest-700 border border-forest-700 rounded-lg hover:bg-forest-800 transition'
+
 // ------------------------------------------------------------
 // Ikon inline (tanpa dependency icon apa pun)
 // ------------------------------------------------------------
@@ -141,6 +145,174 @@ function exportWord(innerHtml: string, filename: string) {
     type: 'application/msword',
   })
   triggerDownload(blob, `${filename}.doc`)
+}
+
+
+// ============================================================
+// GAYA CETAK
+//
+// Dipakai HANYA di dalam iframe cetak, bukan di layar. Karena itu
+// warnanya ditulis eksplisit (bukan var CSS aplikasi) dan ukurannya
+// pakai pt supaya konsisten di kertas.
+//
+// Tiga hal yang diurus di sini:
+//   1. Tidak ada yang boleh terbelah di batas halaman
+//   2. Tabel panjang boleh mengalir, tapi header-nya diulang
+//   3. Tipografi yang enak dibaca di kertas, bukan di layar
+// ============================================================
+const GAYA_CETAK = `
+@page { size: A4; margin: 18mm 16mm 20mm; }
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #fff;
+  color: #1a1a17;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 10.5pt;
+  line-height: 1.55;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.dok { max-width: 100%; }
+.dok > :first-child { margin-top: 0; }
+
+/* ---- JUDUL ---- */
+h1, h2, h3, h4 {
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #1f3d2b;
+  break-inside: avoid; page-break-inside: avoid;
+  break-after: avoid;  page-break-after: avoid;
+}
+h1 { font-size: 17pt; line-height: 1.25; margin: 0 0 10pt; }
+h2 {
+  font-size: 13pt; margin: 16pt 0 6pt;
+  padding-bottom: 3pt; border-bottom: 0.8pt solid #c9c3b4;
+}
+h3 { font-size: 11.5pt; margin: 12pt 0 4pt; }
+h4 { font-size: 10.5pt; margin: 10pt 0 3pt; }
+
+/* ---- PARAGRAF & DAFTAR ---- */
+p { margin: 0 0 7pt; orphans: 3; widows: 3; break-inside: avoid; page-break-inside: avoid; }
+ul { list-style: disc; padding-left: 16pt; margin: 0 0 7pt; }
+ol { list-style: decimal; padding-left: 16pt; margin: 0 0 7pt; }
+li { margin: 2pt 0; break-inside: avoid; page-break-inside: avoid; }
+strong { color: #1f3d2b; font-weight: 700; }
+em { font-style: italic; }
+
+/* ---- TABEL ----
+   Tabel dibiarkan mengalir antar halaman (kalau dipaksa utuh, tabel
+   panjang malah menyisakan satu halaman kosong). Yang dijaga adalah
+   barisnya: satu baris tidak boleh terbelah, dan header diulang di
+   setiap halaman lewat table-header-group. */
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 5pt 0 12pt;
+  font-size: 9.5pt;
+  break-inside: auto; page-break-inside: auto;
+}
+thead { display: table-header-group; }
+tfoot { display: table-footer-group; }
+tr {
+  break-inside: avoid; page-break-inside: avoid;
+  break-after: auto;  page-break-after: auto;
+}
+th, td {
+  border: 0.6pt solid #c9c3b4;
+  padding: 5pt 6pt;
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: #efe9db;
+  color: #1f3d2b;
+  font-weight: 700;
+  font-size: 9.5pt;
+}
+/* Baris selang-seling supaya mata gampang mengikuti baris panjang. */
+tbody tr:nth-child(even) td { background: #faf8f3; }
+
+/* ---- LAIN-LAIN ---- */
+blockquote {
+  margin: 7pt 0; padding: 5pt 10pt;
+  border-left: 2pt solid #1f3d2b; background: #faf8f3;
+  break-inside: avoid; page-break-inside: avoid;
+}
+pre, code {
+  font-family: 'Courier New', monospace; font-size: 9pt;
+  break-inside: avoid; page-break-inside: avoid;
+}
+pre { background: #f4f1e8; padding: 6pt; border-radius: 3pt; white-space: pre-wrap; }
+hr { border: 0; border-top: 0.8pt solid #c9c3b4; margin: 14pt 0; }
+img { max-width: 100%; break-inside: avoid; page-break-inside: avoid; }
+a { color: #1f3d2b; text-decoration: none; }
+
+/* Penanda pemisah halaman manual, kalau suatu saat dibutuhkan. */
+.pisah-halaman { break-before: page; page-break-before: always; }
+`
+
+// ============================================================
+// CETAK PDF LEWAT MESIN CETAK BROWSER
+//
+// Kenapa tidak pakai html2pdf: html2pdf memotret halaman jadi gambar
+// lalu menggunting gambarnya per halaman. Akibatnya baris tabel yang
+// lebih tinggi dari sisa halaman tetap terbelah, dan hasilnya berupa
+// gambar - tidak bisa diseleksi, tidak bisa dicari, ukurannya besar,
+// dan hurufnya agak kabur.
+//
+// Mesin cetak bawaan browser paham break-inside dengan benar, termasuk
+// untuk <tr>. Hasilnya teks asli, tajam, dan ukurannya jauh lebih kecil.
+// Pengguna tinggal memilih "Save as PDF" di dialog cetak.
+//
+// Dokumen dicetak lewat iframe tersembunyi supaya halaman aplikasi di
+// belakangnya tidak ikut tercetak.
+// ============================================================
+function cetakDokumen(el: HTMLElement, judul: string) {
+  const frame = document.createElement('iframe')
+  frame.setAttribute('aria-hidden', 'true')
+  frame.style.position = 'fixed'
+  frame.style.right = '0'
+  frame.style.bottom = '0'
+  frame.style.width = '0'
+  frame.style.height = '0'
+  frame.style.border = '0'
+  document.body.appendChild(frame)
+
+  const doc = frame.contentDocument
+  if (!doc) {
+    document.body.removeChild(frame)
+    throw new Error('Tidak bisa menyiapkan dokumen cetak')
+  }
+
+  doc.open()
+  doc.write(
+    '<!doctype html><html lang="id"><head><meta charset="utf-8">' +
+      `<title>${judul}</title>` +
+      `<style>${GAYA_CETAK}</style>` +
+      '</head><body><main class="dok">' +
+      el.innerHTML +
+      '</main></body></html>'
+  )
+  doc.close()
+
+  const jalankan = () => {
+    frame.contentWindow?.focus()
+    frame.contentWindow?.print()
+    // Beri jeda sebelum dibuang; sebagian browser membaca dokumen
+    // secara asinkron setelah print() dipanggil.
+    setTimeout(() => {
+      if (frame.parentNode) document.body.removeChild(frame)
+    }, 1000)
+  }
+
+  if (frame.contentWindow?.document.readyState === 'complete') {
+    setTimeout(jalankan, 120)
+  } else {
+    frame.onload = () => setTimeout(jalankan, 120)
+  }
 }
 
 async function exportPdf(el: HTMLElement, filename: string) {
@@ -322,6 +494,20 @@ function MarkdownResult({
               }}
             >
               Unduh PDF
+            </button>
+            <button
+              className={toolBtnUtama}
+              title="Hasil paling rapi. Pilih 'Save as PDF' di dialog cetak."
+              onClick={() => {
+                if (!ref.current) return
+                try {
+                  cetakDokumen(ref.current, filename)
+                } catch {
+                  notify('Gagal membuka dialog cetak', 'error')
+                }
+              }}
+            >
+              Cetak / Simpan PDF
             </button>
           </div>
         </div>
