@@ -34,7 +34,6 @@ import {
   type MediaInput,
   generateInfografis,
   type InfografisInput,
-  type GenResult,
 } from './actions'
 
 // ------------------------------------------------------------
@@ -151,11 +150,24 @@ async function exportPdf(el: HTMLElement, filename: string) {
   const html2pdf = mod.default ?? mod
   await html2pdf()
     .set({
-      margin: 10,
+      margin: [12, 10, 14, 10],
       filename: `${filename}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      // INI YANG BIKIN TEKS TIDAK KEPOTONG.
+      //
+      // Tanpa opsi ini html2pdf memotong halaman murni berdasarkan tinggi
+      // piksel, jadi judul dan paragraf bisa terbelah dua di batas halaman.
+      //
+      // 'avoid-all' menyuruh html2pdf mencari batas elemen terdekat.
+      // 'css' menghormati break-inside dari stylesheet.
+      // 'legacy' menghormati elemen ber-class .html2pdf__page-break.
+      // 'avoid' menyebut elemen yang haram dibelah, satu per satu.
+      pagebreak: {
+        mode: ['avoid-all', 'css', 'legacy'],
+        avoid: ['tr', 'li', 'p', 'h1', 'h2', 'h3', 'h4', 'blockquote', 'img'],
+      },
     })
     .from(el)
     .save()
@@ -181,7 +193,7 @@ async function copyText(text: string) {
 // Hook generator bersama. Fix bug "selalu sukses": server action
 // melempar error, di sini ditangkap ke state `error`.
 // ------------------------------------------------------------
-function useGenerator<T>(action: (input: T) => Promise<GenResult>) {
+function useGenerator<T>(action: (input: T) => Promise<string>) {
   const [loading, setLoading] = useState(false)
   const [raw, setRaw] = useState('')
   const [html, setHtml] = useState('')
@@ -193,15 +205,11 @@ function useGenerator<T>(action: (input: T) => Promise<GenResult>) {
     setRaw('')
     setHtml('')
     try {
-      const res = await action(input)
-      if (res.ok) {
-        setRaw(res.text)
-        setHtml(opts?.alreadyHtml ? res.text : await renderMarkdown(res.text))
-      } else {
-        setError(res.error)
-      }
+      const out = await action(input)
+      setRaw(out)
+      setHtml(opts?.alreadyHtml ? out : await renderMarkdown(out))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal terhubung ke server. Coba lagi.')
+      setError(e instanceof Error ? e.message : 'Gagal membuat. Coba lagi.')
     } finally {
       setLoading(false)
     }
@@ -1072,6 +1080,29 @@ export default function PerangkatClient() {
         .prose-perangkat th, .prose-perangkat td { border: 1px solid var(--color-line); padding: .5em .6em; text-align: left; vertical-align: top; }
         .prose-perangkat th { background: var(--color-cream-200); color: var(--color-forest-800); font-weight: 600; }
         .prose-perangkat hr { border: 0; border-top: 1px solid var(--color-line-strong); margin: 1.4em 0; }
+
+        /* ---- ANTI-POTONG SAAT EXPORT PDF ----
+           html2pdf membaca break-inside/page-break-inside dari CSS.
+           Tanpa ini, judul dan baris tabel bisa terbelah di batas halaman. */
+        .prose-perangkat p,
+        .prose-perangkat li,
+        .prose-perangkat tr,
+        .prose-perangkat blockquote,
+        .prose-perangkat img,
+        .prose-perangkat pre { break-inside: avoid; page-break-inside: avoid; }
+
+        /* Judul jangan sampai terpisah dari isi di bawahnya (orphan heading). */
+        .prose-perangkat h1,
+        .prose-perangkat h2,
+        .prose-perangkat h3,
+        .prose-perangkat h4 { break-inside: avoid; page-break-inside: avoid;
+                              break-after: avoid; page-break-after: avoid; }
+
+        /* Tabel kecil dijaga utuh; tabel panjang tetap boleh mengalir
+           antar halaman, tapi header-nya diulang di tiap halaman. */
+        .prose-perangkat table { break-inside: auto; page-break-inside: auto; }
+        .prose-perangkat thead { display: table-header-group; }
+        .prose-perangkat tbody { break-inside: auto; page-break-inside: auto; }
         .prose-perangkat code { background: var(--color-cream-200); padding: .1em .35em; border-radius: 4px; font-size: .85em; }
         .prose-perangkat a { color: var(--color-copper-600); text-decoration: underline; }
         .prose-perangkat blockquote { border-left: 3px solid var(--color-line-strong); padding-left: 1em; color: var(--color-ink-700); margin: 0 0 .8em; }
