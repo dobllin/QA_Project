@@ -9,6 +9,7 @@
 
 import PerangkatClient from './perangkat-client'
 
+export const maxDuration = 60
 export default function PerangkatPage() {
   return (
     <div>

@@ -18,7 +18,7 @@
 
 import { createClient } from '@/utils/supabase/server'
 
-const DEFAULT_MODEL = 'gemini-3.6-flash'
+const DEFAULT_MODEL = 'gemini-3.5-flash'
 
 // ------------------------------------------------------------
 // Guard: pastikan pemanggil adalah super admin.
