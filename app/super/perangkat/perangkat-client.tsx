@@ -365,7 +365,52 @@ async function copyText(text: string) {
 // Hook generator bersama. Fix bug "selalu sukses": server action
 // melempar error, di sini ditangkap ke state `error`.
 // ------------------------------------------------------------
-function useGenerator<T>(action: (input: T) => Promise<string>) {
+/**
+ * Samakan bentuk hasil dari server action.
+ *
+ * Server action di actions.ts sempat berubah bentuk: dulu balikin string
+ * polos, sekarang balikin objek hasil ({ ok, text } / { ok, error }).
+ * Fungsi ini menerima dua-duanya supaya client tidak pecah lagi kalau
+ * bentuknya diubah sekali lagi.
+ *
+ * Kalau server melaporkan gagal, dilempar sebagai Error supaya ditangkap
+ * blok catch di run() dan tampil sebagai pesan error di layar.
+ */
+function ambilTeksHasil(hasil: unknown): string {
+  if (typeof hasil === 'string') return hasil
+
+  if (hasil && typeof hasil === 'object') {
+    const o = hasil as Record<string, unknown>
+
+    // Bentuk { ok: false, ... } -> ini kegagalan yang dilaporkan server.
+    if (o.ok === false) {
+      const pesan = o.error ?? o.message ?? o.pesan
+      throw new Error(
+        typeof pesan === 'string' && pesan
+          ? pesan
+          : 'Server menolak permintaan ini.'
+      )
+    }
+
+    // Bentuk { ok: true, text } atau varian nama lain.
+    for (const k of ['text', 'result', 'content', 'markdown', 'html', 'data']) {
+      const v = o[k]
+      if (typeof v === 'string') return v
+    }
+
+    // Bentuk { error } tanpa flag ok.
+    for (const k of ['error', 'message', 'pesan']) {
+      const v = o[k]
+      if (typeof v === 'string' && v) throw new Error(v)
+    }
+  }
+
+  throw new Error('Bentuk balasan dari server tidak dikenali.')
+}
+
+// Sengaja Promise<unknown>: bentuk balasan actions.ts boleh berubah tanpa
+// memecahkan build di sini. Penyeragamannya dikerjakan ambilTeksHasil().
+function useGenerator<T>(action: (input: T) => Promise<unknown>) {
   const [loading, setLoading] = useState(false)
   const [raw, setRaw] = useState('')
   const [html, setHtml] = useState('')
@@ -377,7 +422,7 @@ function useGenerator<T>(action: (input: T) => Promise<string>) {
     setRaw('')
     setHtml('')
     try {
-      const out = await action(input)
+      const out = ambilTeksHasil(await action(input))
       setRaw(out)
       setHtml(opts?.alreadyHtml ? out : await renderMarkdown(out))
     } catch (e) {
