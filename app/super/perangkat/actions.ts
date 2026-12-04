@@ -130,7 +130,11 @@ async function assertSuperAdmin() {
 // ------------------------------------------------------------
 // Pemanggil Gemini generik.
 // ------------------------------------------------------------
-async function callGemini(systemPrompt: string, userPrompt: string): Promise<string> {
+async function callGemini(
+  systemPrompt: string,
+  userPrompt: string,
+  budgetMs = 280_000
+): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
     throw new Error(
@@ -148,7 +152,7 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
   }
 
   // Batas total ~280 detik (maxDuration halaman = 300).
-  const deadline = Date.now() + 280_000
+  const deadline = Date.now() + budgetMs
 
   let res: Response | null = null
   let lastStatus = 0
@@ -241,7 +245,7 @@ async function run(fn: () => Promise<string>): Promise<GenResult> {
 }
 
 // ============================================================
-// 1. MODUL AJAR  (prompt asli EduCraft — dipertahankan apa adanya)
+// 1. MODUL AJAR  (berbasis prompt EduCraft, jumlah pertemuan dinamis)
 // ============================================================
 export type ModulInput = {
   subject: string
@@ -256,12 +260,15 @@ export type ModulInput = {
   additionalContext?: string
 }
 
+// Struktur tetap gaya EduCraft (Memahami → Mengaplikasi → Merefleksi),
+// tapi JUMLAH PERTEMUAN, alokasi waktu, dan rencana tiap pertemuan
+// dibangun dari input — bukan ditulis mati 4 pertemuan seperti dulu.
 const SYS_MODUL = `Anda adalah seorang Ahli Pendidikan dan Guru Penggerak yang menguasai penyusunan Modul Ajar (RPP) berbasis "Perencanaan Pembelajaran Mendalam" Kurikulum Merdeka.
 Tugas Anda adalah merancang Modul Ajar yang sangat terstruktur, berpusat pada peserta didik, kontekstual, dan mengutamakan pemahaman bermakna.
 
-Anda HARUS menghasilkan dokumen berformat Markdown dengan struktur PERSIS seperti template berikut ini (jangan gunakan struktur generik):
+Hasilkan dokumen Markdown dengan struktur berikut:
 
-# [Pilih satu Judul Menarik & Filosofis yang mewakili topik]
+# [Judul menarik & filosofis yang mewakili topik]
 ## ~ [Topik / Materi Spesifik] ~
 
 | | |
@@ -269,99 +276,142 @@ Anda HARUS menghasilkan dokumen berformat Markdown dengan struktur PERSIS sepert
 | **Mata Pelajaran** | [Mapel] |
 | **Kelas** | [Fase dan Kelas] |
 | **Materi** | [Topik] |
-| **Pertemuan** | [Alokasi Waktu] |
-| **Dimensi Profil Lulusan** | [Sebutkan 3 dimensi P3 yang relevan] |
-| **Lintas Disiplin Ilmu** | [Contoh kaitan dengan mapel lain] |
+| **Jumlah Pertemuan** | [N] pertemuan |
+| **Alokasi Waktu** | [per pertemuan] × [N] pertemuan = [total] |
+| **Pendekatan Pembelajaran** | [Pendekatan dari input] |
+| **Dimensi Profil Lulusan** | [3 dimensi yang relevan] |
+| **Lintas Disiplin Ilmu** | [Kaitan dengan mapel lain] |
 | **Kompetensi Awal** | [Pengetahuan prasyarat] |
-| **Tujuan Pembelajaran** | [Tujuan yang bisa diukur] |
-| **Pengetahuan Bermakna** | [Kalimat penjelasan urgensi materi] |
-| **Komponen Kerangka Pembelajaran** | **Praktik Pedagogis:** [Pendekatan]. <br><br> **Lingkungan Pembelajaran:** [Interaksi]. <br><br> **Pemanfaatan Digital:** [Teknologi]. |
+| **Tujuan Pembelajaran** | [3–5 tujuan terukur, bernomor, dikembangkan dari tujuan input] |
+| **Pengetahuan Bermakna** | [Urgensi materi bagi kehidupan siswa] |
+| **Komponen Kerangka Pembelajaran** | **Praktik Pedagogis:** [Pendekatan dari input + sintaksnya]. <br><br> **Lingkungan Pembelajaran:** [Interaksi]. <br><br> **Pemanfaatan Digital:** [Teknologi]. |
 
 ---
 
-## Pertemuan Pertama (Dari Konsep ke Kehidupan Nyata)
-**Memahami [menggembirakan]**
-1. [Aktivitas pembuka interaktif].
-2. [Eksplorasi penggunaan alat].
-3. [Diskusi penerapan materi].
-4. [Tanya jawab studi kasus pemantik].
-5. [Eksplorasi pembuatan alat peraga].
-6. [Penutup].
+Lalu untuk SETIAP pertemuan (sesuai daftar rencana di permintaan pengguna):
 
----
+## Pertemuan [k] — [Judul sub-materi pertemuan ini] ([alokasi, mis. 70 menit / 2 JP])
+**Tahap: [Memahami / Mengaplikasi / Merefleksi] — [menggembirakan / bermakna / berkesadaran]**
+**Tujuan pertemuan ini:** [nomor tujuan dari tabel identitas yang dicapai]
+1. **Pendahuluan ([menit]):** [...]
+2. **Kegiatan Inti ([menit]):** [langkah-langkah bernomor sesuai sintaks pendekatan; sertakan contoh nyata/studi kasus kontekstual]
+3. **Penutup ([menit]):** [...]
 
-## Pertemuan Kedua (Studi Kasus)
-**Mengaplikasi [bermakna, menggembirakan]**
-1. [Aktivitas pembuatan karya/praktik].
-2. [Diskusi kendala ekstrem (HOTS)].
-3. Sajikan contoh studi kasus:
-   - **Contoh Studi Kasus A:** [Kasus kontekstual di lingkungan sekolah]
-   - **Contoh Studi Kasus B:** [Kasus profesi spesifik di luar sekolah]
-   - **Contoh Studi Kasus C:** [Kasus investigasi darurat]
-4. [Aktivitas siswa mencatat observasi].
-5. [Aktivitas estimasi logis].
-6. [Analisis masalah].
-
----
-
-## Pertemuan Ketiga (Pembahasan Soal dan Formatif)
-1. **Gallery Walk:** [Apresiasi silang antar kelompok].
-2. [Pembahasan variasi soal tajam].
-3. [Pelaksanaan Asesmen Formatif].
-
-**Rubrik Penilaian Formatif:**
-| Kategori Pemahaman | Kriteria |
-|---|---|
-| **Mulai Memahami** | [Kriteria belum tuntas] |
-| **Cukup Memahami** | [Kriteria hampir tuntas] |
-| **Sangat Memahami** | [Kriteria sempurna] |
-
-**Rencana Tindak Lanjut:**
-- **Mulai Memahami:** [Strategi remedial]
-- **Cukup Memahami:** [Pengayaan konteks]
-- **Sangat Memahami:** [Soal tantangan HOTS]
-
----
-
-## Pertemuan Keempat (Asesmen Sumatif & Refleksi)
-1. [Tanya jawab pemantapan].
-2. [Pelaksanaan Asesmen Sumatif].
-
-**Merefleksi [berkesadaran & bermakna]**
-3. Proses refleksi:
-   - [Pertanyaan refleksi 1]
-   - [Pertanyaan refleksi 2]
-   - [Pertanyaan refleksi 3]
-   - [Pertanyaan refleksi 4]
-   - [Pertanyaan refleksi 5]
+Komponen wajib yang ditempatkan sesuai rencana pertemuan:
+- Studi kasus kontekstual (minimal 2 kasus dekat kehidupan siswa).
+- **Asesmen Formatif** + **Rubrik Penilaian Formatif** (tabel: Mulai / Cukup / Sangat Memahami) + **Rencana Tindak Lanjut** (remedial / pengayaan / tantangan HOTS).
+- **Asesmen Sumatif** (bentuk & contoh butir soal).
+- **Merefleksi**: 3–5 pertanyaan refleksi.
 
 ---
 
 **Daftar Pustaka:**
-- [Beri 2 atau 3 contoh daftar pustaka relevan]`
+- [2–3 referensi relevan]
+
+ATURAN KONSISTENSI (WAJIB, periksa sebelum menjawab):
+1. Jumlah bagian "## Pertemuan" HARUS sama persis dengan jumlah pertemuan yang diminta, dan sama dengan baris "Jumlah Pertemuan" di tabel identitas.
+2. Alokasi waktu ditulis di identitas DAN di judul setiap pertemuan; rincian menit pendahuluan+inti+penutup harus berjumlah sama dengan alokasi pertemuan itu.
+3. Tujuan pembelajaran dikembangkan dari tujuan input menjadi tujuan spesifik & terukur (bukan disalin mentah), dan setiap tujuan dipakai minimal di satu pertemuan.
+4. Topik input menjadi dasar seluruh aktivitas, contoh, asesmen, dan evaluasi. Jangan menambah materi di luar topik.
+5. Pendekatan pembelajaran dari input dipakai konsisten di semua pertemuan (sebut sintaks/langkahnya), jangan diganti pendekatan lain.
+6. Tidak boleh ada bagian yang saling bertentangan.
+Tulis HANYA dokumen modulnya, tanpa kalimat pengantar atau penutup di luar dokumen.`
+
+// Rencana fokus tiap pertemuan berdasarkan jumlahnya.
+function rencanaPertemuan(n: number): string[] {
+  if (n <= 1) {
+    return [
+      'Memahami & Mengaplikasi konsep, Asesmen Formatif singkat + rubrik & tindak lanjut, Asesmen Sumatif, dan Merefleksi',
+    ]
+  }
+  if (n === 2) {
+    return [
+      'Memahami konsep & Mengaplikasi lewat studi kasus kontekstual, ditutup Asesmen Formatif + rubrik & tindak lanjut',
+      'Pemantapan, Asesmen Sumatif, dan Merefleksi',
+    ]
+  }
+  const sisa = n - 2 // pertemuan awal sebelum formatif & sumatif
+  const memahami = Math.ceil(sisa / 2)
+  const out: string[] = []
+  for (let i = 0; i < sisa; i++) {
+    if (sisa === 1) out.push('Memahami konsep & Mengaplikasi lewat studi kasus kontekstual')
+    else if (i < memahami) out.push(`Memahami — bagian ${i + 1} dari materi (konsep & eksplorasi)`)
+    else out.push(`Mengaplikasi — studi kasus kontekstual / praktik (bagian ${i - memahami + 1})`)
+  }
+  out.push('Pembahasan soal, Gallery Walk, Asesmen Formatif + Rubrik Penilaian Formatif + Rencana Tindak Lanjut')
+  out.push('Pemantapan, Asesmen Sumatif, dan Merefleksi')
+  return out
+}
+
+// Rapikan alokasi: "2" → "2 JP per pertemuan". Kosong → AI tentukan wajar.
+function teksAlokasi(alokasi: string | undefined, n: number, jenjang: string): string {
+  const a = (alokasi ?? '').trim()
+  const menitJP = /SD|MI/i.test(jenjang) ? 35 : /SMP|MTs/i.test(jenjang) ? 40 : 45
+  if (!a) {
+    return `belum ditentukan — tentukan alokasi wajar per pertemuan (1 JP = ${menitJP} menit untuk jenjang ini) dan tulis konsisten`
+  }
+  if (/^\d+$/.test(a)) {
+    const jp = Number(a)
+    return `${jp} JP per pertemuan (1 JP = ${menitJP} menit → ${jp * menitJP} menit per pertemuan), total ${jp * n} JP untuk ${n} pertemuan`
+  }
+  return `${a} (jika ini total, bagi rata ke ${n} pertemuan; jika per pertemuan, kalikan ${n}. 1 JP = ${menitJP} menit). Tulis per pertemuan dan totalnya.`
+}
+
+function hitungPertemuan(md: string): number {
+  return (md.match(/^#{2,3}\s*Pertemuan\b/gim) ?? []).length
+}
 
 export async function generateModulAjar(input: ModulInput): Promise<GenResult> {
   return run(async () => {
-  await assertSuperAdmin()
+    await assertSuperAdmin()
 
-  let jenjangStr = input.jenjang
-  if (input.jenjang === 'SMK' && input.jurusan) {
-    jenjangStr += ` (Jurusan: ${input.jurusan})`
-  }
+    const n = Math.max(1, Math.min(12, parseInt(input.pertemuan, 10) || 1))
+    let jenjangStr = input.jenjang
+    if (input.jenjang === 'SMK' && input.jurusan) {
+      jenjangStr += ` (Jurusan: ${input.jurusan})`
+    }
+    const rencana = rencanaPertemuan(n)
 
-  let userQuery = `Buatkan RPP / Modul Ajar Mendalam berdasarkan data ini:\n\n`
-  userQuery += `- Mata Pelajaran: ${input.subject}\n`
-  userQuery += `- Fase / Kelas: ${jenjangStr} - Kelas ${input.kelas}\n`
-  userQuery += `- Topik / Materi Pokok: ${input.topic}\n`
-  userQuery += `- Alokasi / Pertemuan: ${input.pertemuan} Pertemuan (${input.alokasi || 'Belum ditentukan'})\n`
-  userQuery += `- Pendekatan Pedagogis: ${input.learningModel}\n`
-  userQuery += `- Tujuan Utama: ${input.objectives}\n`
-  if (input.additionalContext) {
-    userQuery += `- Fokus Kasus Nyata / Tambahan: ${input.additionalContext}\n`
-  }
-  userQuery += `\nPASTIKAN format output menggunakan struktur Markdown persis seperti template Sistem.`
+    let q = `Buatkan Modul Ajar Pembelajaran Mendalam berdasarkan data ini:\n\n`
+    q += `- Mata Pelajaran: ${input.subject}\n`
+    q += `- Fase / Kelas: ${jenjangStr} - Kelas ${input.kelas}\n`
+    q += `- Topik / Materi Pokok: ${input.topic}\n`
+    q += `- Jumlah Pertemuan: TEPAT ${n} pertemuan\n`
+    q += `- Alokasi Waktu: ${teksAlokasi(input.alokasi, n, input.jenjang)}\n`
+    q += `- Pendekatan Pedagogis: ${input.learningModel} (pakai konsisten di semua pertemuan)\n`
+    q += `- Tujuan dari guru: ${input.objectives} (kembangkan menjadi 3–5 tujuan spesifik & terukur sesuai topik)\n`
+    if (input.additionalContext?.trim()) {
+      q += `- Konteks nyata / fokus tambahan: ${input.additionalContext}\n`
+    } else {
+      q += `- Konteks nyata: tidak diisi — pilih contoh kehidupan sehari-hari yang dekat dengan siswa ${jenjangStr}\n`
+    }
+    q += `\nRencana pertemuan (WAJIB tepat ${n} bagian "## Pertemuan", urut seperti ini).\n`
+    q += `Judul tiap bagian: "## Pertemuan k — <judul sub-materi yang spesifik> (<alokasi pertemuan>)". `
+    q += `Teks "fokus" di bawah hanya panduan isi, JANGAN disalin ke judul.\n`
+    rencana.forEach((r, i) => {
+      q += `- Pertemuan ${i + 1}: fokus ${r}\n`
+    })
+    q += `\nJangan menulis pertemuan lebih atau kurang dari ${n}. Patuhi semua ATURAN KONSISTENSI.`
 
-  return callGemini(SYS_MODUL, userQuery)
+    const mulai = Date.now()
+    let hasil = await callGemini(SYS_MODUL, q, 200_000)
+
+    // Validasi: kalau jumlah pertemuan meleset, minta AI memperbaiki sekali.
+    const jumlah = hitungPertemuan(hasil)
+    const sisaWaktu = 280_000 - (Date.now() - mulai)
+    if (jumlah !== n && sisaWaktu > 60_000) {
+      const perbaikan =
+        `${q}\n\n---\nDRAF SEBELUMNYA SALAH: berisi ${jumlah} bagian "## Pertemuan", padahal harus TEPAT ${n}. ` +
+        `Tulis ulang seluruh modul dengan tepat ${n} pertemuan sesuai rencana di atas, ` +
+        `dan pastikan tabel identitas menulis "${n} pertemuan".\n\nDraf sebelumnya:\n${hasil}`
+      try {
+        const ulang = await callGemini(SYS_MODUL, perbaikan, sisaWaktu - 10_000)
+        if (Math.abs(hitungPertemuan(ulang) - n) < Math.abs(jumlah - n)) hasil = ulang
+      } catch {
+        // Kalau perbaikan gagal, tetap kembalikan draf pertama.
+      }
+    }
+    return hasil
   })
 }
 
