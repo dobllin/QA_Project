@@ -12,11 +12,39 @@
 //      yang selalu balik string sukses walau error).
 //
 // ENV yang dibutuhkan (set di .env.local & Environment Variables Vercel):
-//   GEMINI_API_KEY   -> wajib. Ambil di https://aistudio.google.com/apikey
-//   GEMINI_MODEL     -> opsional. Dicoba paling awal, lalu MODEL_CHAIN di bawah.
+//   GEMINI_API_KEY        -> wajib. Ambil di https://aistudio.google.com/apikey
+//   GEMINI_API_KEY_2 … _5 -> opsional. Key cadangan (akun Google lain),
+//                            dipakai otomatis kalau key utama habis/ditolak.
+//   GEMINI_MODEL          -> opsional. Model yang dicoba paling awal.
 // ============================================================
 
 import { createClient } from '@/utils/supabase/server'
+
+// ------------------------------------------------------------
+// API KEY — bisa lebih dari satu (cadangan dari akun Google lain).
+// Urutan: GEMINI_API_KEY, GEMINI_API_KEY_2 … GEMINI_API_KEY_5,
+// lalu GEMINI_API_KEYS (dipisah koma). Key yang kuotanya habis (429)
+// diistirahatkan sementara; key yang ditolak (400/401/403) diistirahatkan
+// lebih lama. Permintaan otomatis pindah ke key berikutnya.
+// ------------------------------------------------------------
+function daftarKey(): string[] {
+  const env = process.env
+  const semua = [
+    env.GEMINI_API_KEY,
+    env.GEMINI_API_KEY_2,
+    env.GEMINI_API_KEY_3,
+    env.GEMINI_API_KEY_4,
+    env.GEMINI_API_KEY_5,
+    ...(env.GEMINI_API_KEYS ?? '').split(','),
+  ]
+    .map((k) => k?.trim())
+    .filter((k): k is string => !!k)
+  return Array.from(new Set(semua))
+}
+
+const ISTIRAHAT_KUOTA_MS = 10 * 60 * 1000 // key kena limit → lewati 10 menit
+const ISTIRAHAT_INVALID_MS = 6 * 60 * 60 * 1000 // key ditolak → lewati 6 jam
+const keyIstirahat = new Map<string, number>() // key -> boleh dipakai lagi setelah
 
 // ------------------------------------------------------------
 // PEMILIHAN MODEL — dibuat tahan lama.
@@ -39,9 +67,10 @@ const MODEL_CADANGAN = [
 ]
 
 const CACHE_MS = 6 * 60 * 60 * 1000
-let cacheModel: { list: string[]; at: number } | null = null
-const modelDiblokir = new Map<string, number>() // nama -> waktu kena 404
-let modelTerakhirBerhasil: string | null = null // dicoba paling awal berikutnya
+// Semua cache dipisah per key, karena akses model tiap akun bisa beda.
+const cacheModel = new Map<string, { list: string[]; at: number }>()
+const modelDiblokir = new Map<string, number>() // `${key}|${model}` -> waktu 404
+const modelTerakhirBerhasil = new Map<string, string>() // key -> model
 
 // Skor urutan: alias -latest dulu, lalu versi tertinggi; non-lite di depan lite.
 function skorModel(nama: string): number {
@@ -53,7 +82,8 @@ function skorModel(nama: string): number {
 }
 
 async function cariModelTersedia(apiKey: string): Promise<string[]> {
-  if (cacheModel && Date.now() - cacheModel.at < CACHE_MS) return cacheModel.list
+  const c = cacheModel.get(apiKey)
+  if (c && Date.now() - c.at < CACHE_MS) return c.list
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${apiKey}`,
@@ -75,7 +105,7 @@ async function cariModelTersedia(apiKey: string): Promise<string[]> {
       )
       .sort((a, b) => skorModel(b) - skorModel(a))
       .slice(0, 6)
-    if (list.length) cacheModel = { list, at: Date.now() }
+    if (list.length) cacheModel.set(apiKey, { list, at: Date.now() })
     return list
   } catch {
     return []
@@ -85,7 +115,7 @@ async function cariModelTersedia(apiKey: string): Promise<string[]> {
 async function daftarModel(apiKey: string): Promise<string[]> {
   const ditemukan = await cariModelTersedia(apiKey)
   const semua = [
-    modelTerakhirBerhasil,
+    modelTerakhirBerhasil.get(apiKey),
     process.env.GEMINI_MODEL,
     process.env.GEMINI_FALLBACK_MODEL,
     ...MODEL_ALIAS,
@@ -97,7 +127,7 @@ async function daftarModel(apiKey: string): Promise<string[]> {
   const unik = Array.from(new Set(semua))
   // Lewati model yang baru-baru ini 404 (kecuali kalau semuanya kena).
   const aktif = unik.filter((m) => {
-    const t = modelDiblokir.get(m)
+    const t = modelDiblokir.get(`${apiKey}|${m}`)
     return !t || Date.now() - t > CACHE_MS
   })
   return aktif.length ? aktif : unik
@@ -128,40 +158,29 @@ async function assertSuperAdmin() {
 }
 
 // ------------------------------------------------------------
-// Pemanggil Gemini generik.
+// Pemanggil Gemini generik: coba tiap API key, dan di dalam tiap key
+// coba tiap model, sampai ada yang berhasil.
 // ------------------------------------------------------------
-async function callGemini(
-  systemPrompt: string,
-  userPrompt: string,
-  budgetMs = 280_000
-): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY
-  if (!apiKey) {
-    throw new Error(
-      'GEMINI_API_KEY belum di-set di server. Tambahkan di .env.local lalu restart, atau di Environment Variables Vercel.'
-    )
-  }
+type HasilKey =
+  | { ok: true; text: string }
+  | { ok: false; status: number; detail: string; timedOut: boolean; fatal: boolean }
 
-  // Urutan model yang dicoba. Kalau satu penuh (503/429), sudah tidak
-  // tersedia (404), atau terlalu lama, otomatis pindah ke berikutnya.
+async function cobaDenganKey(
+  apiKey: string,
+  payload: unknown,
+  deadline: number
+): Promise<HasilKey> {
   const attempts = await daftarModel(apiKey)
-
-  const payload = {
-    contents: [{ parts: [{ text: userPrompt }] }],
-    systemInstruction: { parts: [{ text: systemPrompt }] },
-  }
-
-  // Batas total ~280 detik (maxDuration halaman = 300).
-  const deadline = Date.now() + budgetMs
-
-  let res: Response | null = null
   let lastStatus = 0
   let lastDetail = ''
   let timedOut = false
+
   for (let i = 0; i < attempts.length; i++) {
     const remaining = deadline - Date.now()
     if (remaining < 5_000) break
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${attempts[i]}:generateContent?key=${apiKey}`
+    const model = attempts[i]
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
+    let res: Response | null = null
     try {
       res = await fetch(url, {
         method: 'POST',
@@ -172,58 +191,114 @@ async function callGemini(
         signal: AbortSignal.timeout(Math.min(150_000, remaining)),
       })
     } catch (e) {
-      res = null
+      lastStatus = 0
       if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
         timedOut = true
       }
     }
 
     if (res?.ok) {
-      modelTerakhirBerhasil = attempts[i]
-      break
+      const data = await res.json().catch(() => null)
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text
+      if (typeof text === 'string' && text) {
+        modelTerakhirBerhasil.set(apiKey, model)
+        return { ok: true, text }
+      }
+      lastStatus = 200
+      lastDetail = 'AI tidak mengembalikan teks.'
+      continue
     }
-    if (res?.status === 404) modelDiblokir.set(attempts[i], Date.now())
 
-    // 404 (model tidak tersedia utk key ini), 429, 5xx, timeout/jaringan
-    // → coba model berikutnya. Error lain (400/401/403) langsung berhenti.
     const status = res?.status ?? 0
-    const retryable = status === 0 || status === 404 || status === 429 || status >= 500
     if (res) {
       lastStatus = status
       lastDetail = await res.text().catch(() => '')
     }
-    if (!retryable) break
+    if (status === 404) modelDiblokir.set(`${apiKey}|${model}`, Date.now())
+
+    // Key tidak valid / tidak punya akses → langsung ganti key.
+    const keyDitolak =
+      status === 401 ||
+      status === 403 ||
+      (status === 400 && /api key|API_KEY_INVALID|permission/i.test(lastDetail))
+    if (keyDitolak) {
+      keyIstirahat.set(apiKey, Date.now() + ISTIRAHAT_INVALID_MS)
+      return { ok: false, status, detail: lastDetail, timedOut, fatal: false }
+    }
+    // 400 lain = isi permintaan bermasalah → percuma ganti key/model.
+    if (status === 400) {
+      return { ok: false, status, detail: lastDetail, timedOut, fatal: true }
+    }
+    // 404 / 429 / 5xx / timeout → coba model berikutnya.
     if (status !== 404 && i < attempts.length - 1) {
       await new Promise((r) => setTimeout(r, 1000))
     }
   }
 
-  if (!res?.ok && timedOut && lastStatus === 0) {
-    throw new Error('Server AI terlalu lama merespons. Coba lagi beberapa saat lagi.')
-  }
+  // Semua model di key ini kena limit → istirahatkan key ini sebentar.
+  if (lastStatus === 429) keyIstirahat.set(apiKey, Date.now() + ISTIRAHAT_KUOTA_MS)
+  return { ok: false, status: lastStatus, detail: lastDetail, timedOut, fatal: false }
+}
 
-  if (!res) {
-    throw new Error('Gagal menghubungi layanan AI. Cek koneksi lalu coba lagi.')
-  }
-
-  if (!res.ok) {
-    if (lastStatus === 503 || lastStatus === 429 || lastStatus === 404) {
-      throw new Error(
-        'Semua model AI (Google Gemini) sedang sibuk/tidak tersedia. Sudah dicoba beberapa model otomatis tapi masih gagal. Tunggu 1–2 menit lalu coba lagi.'
-      )
-    }
-    // 400 sering berarti nama model salah / key tidak valid.
+async function callGemini(
+  systemPrompt: string,
+  userPrompt: string,
+  budgetMs = 280_000
+): Promise<string> {
+  const semuaKey = daftarKey()
+  if (!semuaKey.length) {
     throw new Error(
-      `Layanan AI menolak permintaan (${lastStatus}). ${lastDetail.slice(0, 300)}`
+      'GEMINI_API_KEY belum di-set di server. Tambahkan di .env.local lalu restart, atau di Environment Variables Vercel.'
     )
   }
+  // Key yang sedang istirahat ditaruh paling belakang (tetap dicoba
+  // kalau key lain juga gagal).
+  const sekarang = Date.now()
+  const urutan = [
+    ...semuaKey.filter((k) => (keyIstirahat.get(k) ?? 0) <= sekarang),
+    ...semuaKey.filter((k) => (keyIstirahat.get(k) ?? 0) > sekarang),
+  ]
 
-  const data = await res.json()
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text
-  if (!text) {
-    throw new Error('AI tidak mengembalikan teks. Coba ulangi permintaan.')
+  const payload = {
+    contents: [{ parts: [{ text: userPrompt }] }],
+    systemInstruction: { parts: [{ text: systemPrompt }] },
   }
-  return text as string
+  // Batas total (maxDuration halaman = 300 detik).
+  const deadline = Date.now() + budgetMs
+
+  const gagal: Extract<HasilKey, { ok: false }>[] = []
+  for (const key of urutan) {
+    if (deadline - Date.now() < 5_000) break
+    const h = await cobaDenganKey(key, payload, deadline)
+    if (h.ok) return h.text
+    gagal.push(h)
+    if (h.fatal) break
+  }
+
+  const infoKey = urutan.length > 1 ? ` (sudah dicoba ${gagal.length} API key)` : ''
+  const terakhir = gagal[gagal.length - 1]
+  if (!terakhir) {
+    throw new Error('Gagal menghubungi layanan AI. Coba lagi beberapa saat lagi.')
+  }
+  if (terakhir.fatal) {
+    throw new Error(
+      `Layanan AI menolak permintaan (${terakhir.status}). ${terakhir.detail.slice(0, 300)}`
+    )
+  }
+  if (gagal.every((g) => g.status === 429)) {
+    throw new Error(
+      `Kuota AI habis${infoKey}. Tunggu beberapa menit, tambahkan API key cadangan (GEMINI_API_KEY_2), atau aktifkan billing di Google AI Studio.`
+    )
+  }
+  if (gagal.every((g) => g.status === 400 || g.status === 401 || g.status === 403)) {
+    throw new Error(`API key AI ditolak Google${infoKey}. Periksa GEMINI_API_KEY di Vercel.`)
+  }
+  if (terakhir.timedOut && terakhir.status === 0) {
+    throw new Error('Server AI terlalu lama merespons. Coba lagi beberapa saat lagi.')
+  }
+  throw new Error(
+    `Semua model AI (Google Gemini) sedang sibuk/tidak tersedia${infoKey}. Tunggu 1–2 menit lalu coba lagi.`
+  )
 }
 
 // ------------------------------------------------------------
