@@ -13,14 +13,23 @@
 //
 // ENV yang dibutuhkan (set di .env.local & Environment Variables Vercel):
 //   GEMINI_API_KEY   -> wajib. Ambil di https://aistudio.google.com/apikey
-//   GEMINI_MODEL     -> opsional. Default di bawah.
+//   GEMINI_MODEL     -> opsional. Dicoba paling awal, lalu MODEL_CHAIN di bawah.
 // ============================================================
 
 import { createClient } from '@/utils/supabase/server'
 
-// Samakan dengan .env lokal yang terbukti jalan.
-const DEFAULT_MODEL = 'gemini-2.5-flash'
-const FALLBACK_MODEL = 'gemini-2.5-flash'
+// Dicoba berurutan sampai ada yang berhasil.
+// - gemini-flash-latest   : alias Google ke Flash terbaru (auto-update)
+// - gemini-3.5-flash      : direkomendasikan Google
+// - gemini-3.5-flash-lite : lebih ringan, jarang penuh
+// - gemini-flash-lite-latest : cadangan terakhir
+// (gemini-2.5-flash TIDAK dipakai: diblokir untuk API key baru.)
+const MODEL_CHAIN = [
+  'gemini-flash-latest',
+  'gemini-3.5-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-flash-lite-latest',
+]
 
 // ------------------------------------------------------------
 // Guard: pastikan pemanggil adalah super admin.
@@ -57,48 +66,67 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
     )
   }
 
-  const primary = process.env.GEMINI_MODEL || DEFAULT_MODEL
-  // Model cadangan kalau model utama sedang penuh (503/429).
-  // Default gemini-2.5-flash (stabil, terbukti jalan di lokal).
-  const fallback = process.env.GEMINI_FALLBACK_MODEL || FALLBACK_MODEL
-  // Coba model utama 2x, lalu model cadangan 2x.
-  const attempts: string[] = [primary, primary]
-  if (fallback !== primary) attempts.push(fallback, fallback)
-  else attempts.push(primary)
+  // Urutan model yang dicoba. Kalau satu penuh (503/429), sudah tidak
+  // tersedia (404), atau terlalu lama, otomatis pindah ke berikutnya.
+  // Nama dari env (kalau ada) dicoba paling awal.
+  const attempts = Array.from(
+    new Set(
+      [process.env.GEMINI_MODEL, process.env.GEMINI_FALLBACK_MODEL, ...MODEL_CHAIN]
+        .map((m) => m?.trim())
+        .filter((m): m is string => !!m)
+    )
+  )
 
   const payload = {
     contents: [{ parts: [{ text: userPrompt }] }],
     systemInstruction: { parts: [{ text: systemPrompt }] },
   }
 
+  // Batas total ~280 detik (maxDuration halaman = 300).
+  const deadline = Date.now() + 280_000
+
   let res: Response | null = null
   let lastStatus = 0
   let lastDetail = ''
+  let timedOut = false
   for (let i = 0; i < attempts.length; i++) {
+    const remaining = deadline - Date.now()
+    if (remaining < 5_000) break
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${attempts[i]}:generateContent?key=${apiKey}`
     try {
       res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        // Satu model maksimal 150 detik, supaya model yang "hang" tidak
+        // menghabiskan seluruh waktu.
+        signal: AbortSignal.timeout(Math.min(150_000, remaining)),
       })
-    } catch {
+    } catch (e) {
       res = null
-      lastStatus = 0
+      if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) {
+        timedOut = true
+      }
     }
 
     if (res?.ok) break
 
-    // 503 (server penuh), 429 (kuota/rate limit), 500/504, atau gagal jaringan
-    // biasanya sementara → coba lagi. Error lain (400/403) langsung dilempar.
+    // 404 (model tidak tersedia utk key ini), 429, 5xx, timeout/jaringan
+    // → coba model berikutnya. Error lain (400/401/403) langsung berhenti.
     const status = res?.status ?? 0
-    const retryable = status === 0 || status === 429 || status >= 500
+    const retryable = status === 0 || status === 404 || status === 429 || status >= 500
     if (res) {
       lastStatus = status
       lastDetail = await res.text().catch(() => '')
     }
-    if (!retryable || i === attempts.length - 1) break
-    await new Promise((r) => setTimeout(r, 1000 * Math.min(i + 1, 3)))
+    if (!retryable) break
+    if (status !== 404 && i < attempts.length - 1) {
+      await new Promise((r) => setTimeout(r, 1000))
+    }
+  }
+
+  if (!res?.ok && timedOut && lastStatus === 0) {
+    throw new Error('Server AI terlalu lama merespons. Coba lagi beberapa saat lagi.')
   }
 
   if (!res) {
@@ -106,9 +134,9 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
   }
 
   if (!res.ok) {
-    if (lastStatus === 503 || lastStatus === 429) {
+    if (lastStatus === 503 || lastStatus === 429 || lastStatus === 404) {
       throw new Error(
-        'Server AI (Google Gemini) sedang sibuk/penuh. Sudah dicoba ulang otomatis tapi masih gagal. Tunggu 1–2 menit lalu coba lagi.'
+        'Semua model AI (Google Gemini) sedang sibuk/tidak tersedia. Sudah dicoba beberapa model otomatis tapi masih gagal. Tunggu 1–2 menit lalu coba lagi.'
       )
     }
     // 400 sering berarti nama model salah / key tidak valid.
