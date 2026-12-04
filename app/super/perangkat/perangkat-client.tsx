@@ -426,7 +426,15 @@ function useGenerator<T>(action: (input: T) => Promise<unknown>) {
       setRaw(out)
       setHtml(opts?.alreadyHtml ? out : await renderMarkdown(out))
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal membuat. Coba lagi.')
+      const msg = e instanceof Error ? e.message : ''
+      // Terjadi kalau web baru di-deploy ulang tapi tab ini masih versi lama.
+      if (/server action|failed-to-find-server-action|was not found on the server/i.test(msg)) {
+        setError(
+          'Aplikasi baru saja di-update. Muat ulang halaman ini (tekan Ctrl+Shift+R atau F5), lalu coba lagi.'
+        )
+      } else {
+        setError(msg || 'Gagal membuat. Coba lagi.')
+      }
     } finally {
       setLoading(false)
     }
