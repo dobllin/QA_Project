@@ -9,7 +9,8 @@
 
 import PerangkatClient from './perangkat-client'
 
-export const maxDuration = 60
+// Modul ajar panjang + retry bisa > 60 detik. 300 = batas maksimal Vercel Hobby.
+export const maxDuration = 300
 export default function PerangkatPage() {
   return (
     <div>

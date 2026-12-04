@@ -18,7 +18,9 @@
 
 import { createClient } from '@/utils/supabase/server'
 
-const DEFAULT_MODEL = 'gemini-3.5-flash'
+// Samakan dengan .env lokal yang terbukti jalan.
+const DEFAULT_MODEL = 'gemini-2.5-flash'
+const FALLBACK_MODEL = 'gemini-2.5-flash'
 
 // ------------------------------------------------------------
 // Guard: pastikan pemanggil adalah super admin.
@@ -55,30 +57,63 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
     )
   }
 
-  const model = process.env.GEMINI_MODEL || DEFAULT_MODEL
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`
+  const primary = process.env.GEMINI_MODEL || DEFAULT_MODEL
+  // Model cadangan kalau model utama sedang penuh (503/429).
+  // Default gemini-2.5-flash (stabil, terbukti jalan di lokal).
+  const fallback = process.env.GEMINI_FALLBACK_MODEL || FALLBACK_MODEL
+  // Coba model utama 2x, lalu model cadangan 2x.
+  const attempts: string[] = [primary, primary]
+  if (fallback !== primary) attempts.push(fallback, fallback)
+  else attempts.push(primary)
 
   const payload = {
     contents: [{ parts: [{ text: userPrompt }] }],
     systemInstruction: { parts: [{ text: systemPrompt }] },
   }
 
-  let res: Response
-  try {
-    res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-  } catch {
+  let res: Response | null = null
+  let lastStatus = 0
+  let lastDetail = ''
+  for (let i = 0; i < attempts.length; i++) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${attempts[i]}:generateContent?key=${apiKey}`
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+    } catch {
+      res = null
+      lastStatus = 0
+    }
+
+    if (res?.ok) break
+
+    // 503 (server penuh), 429 (kuota/rate limit), 500/504, atau gagal jaringan
+    // biasanya sementara → coba lagi. Error lain (400/403) langsung dilempar.
+    const status = res?.status ?? 0
+    const retryable = status === 0 || status === 429 || status >= 500
+    if (res) {
+      lastStatus = status
+      lastDetail = await res.text().catch(() => '')
+    }
+    if (!retryable || i === attempts.length - 1) break
+    await new Promise((r) => setTimeout(r, 1000 * Math.min(i + 1, 3)))
+  }
+
+  if (!res) {
     throw new Error('Gagal menghubungi layanan AI. Cek koneksi lalu coba lagi.')
   }
 
   if (!res.ok) {
-    const detail = await res.text().catch(() => '')
+    if (lastStatus === 503 || lastStatus === 429) {
+      throw new Error(
+        'Server AI (Google Gemini) sedang sibuk/penuh. Sudah dicoba ulang otomatis tapi masih gagal. Tunggu 1–2 menit lalu coba lagi.'
+      )
+    }
     // 400 sering berarti nama model salah / key tidak valid.
     throw new Error(
-      `Layanan AI menolak permintaan (${res.status}). ${detail.slice(0, 300)}`
+      `Layanan AI menolak permintaan (${lastStatus}). ${lastDetail.slice(0, 300)}`
     )
   }
 
