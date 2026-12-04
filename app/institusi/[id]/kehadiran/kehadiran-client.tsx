@@ -160,7 +160,7 @@ export default function KehadiranClient({
         </div>
 
         {/* Summary counts */}
-        <div className="grid grid-cols-5 gap-2 mt-5 pt-4 border-t border-line/60">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mt-5 pt-4 border-t border-line/60">
           <SummaryBox label="Hadir" count={summary.hadir} variant="success" />
           <SummaryBox label="Izin" count={summary.izin} variant="copper" />
           <SummaryBox label="Sakit" count={summary.sakit} variant="forest" />

@@ -50,7 +50,13 @@
   position: relative;
   flex: 1;
   min-width: 0;
+  /* hidden = cadangan untuk browser lama. Browser yang kenal clip
+     memakai clip (lihat @supports di bawah) supaya position: sticky
+     di dalam konten (mis. tombol Simpan di HP) tetap jalan. */
   overflow-x: hidden;
+}
+@supports (overflow-x: clip) {
+  .qa-main { overflow-x: clip; }
 }
 .qa-main::before {
   /* dekorasi radial hijau di pojok kanan atas konten */
@@ -570,4 +576,14 @@ a.qa-card.qa-action { display: flex; }
   .qa-rise, .qa-sheet, .qa-sheet-bg { animation: none !important; }
   .qa-item:hover .qa-item__icon,
   .qa-item:hover .qa-item__label { transform: none; }
+}
+
+/* ---------- HP: cegah iPhone auto-zoom saat isian diketuk ----------
+   Safari iOS memperbesar halaman bila font isian < 16px. */
+@media (max-width: 768px) {
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }

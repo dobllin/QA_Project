@@ -191,7 +191,14 @@ export default function SantriDetailClient({
   const [activeKategoriId, setActiveKategoriId] = useState<number>(
     (initialValid ? initialKategoriId : kategoriList[0]?.id) ?? 0
   )
-  const [showForm, setShowForm] = useState(true)
+  // Kalau hari ini sudah diisi, form disembunyikan; guru bisa membukanya
+  // lewat tombol "Isi untuk tanggal lain". Ganti kategori → reset.
+  const [formTanggalLain, setFormTanggalLain] = useState<number | null>(null)
+
+  // Sudah ada setoran hari ini di kategori ini? (untuk status & tanda di tombol)
+  const tanggalHariIni = today()
+  const sudahHariIni = (kategoriId: number) =>
+    progressHistory.some((p) => p.kategori_id === kategoriId && p.tanggal.split('T')[0] === tanggalHariIni)
 
   const activeKategori = kategoriList.find((k) => k.id === activeKategoriId)
   const filteredHistory = progressHistory.filter(
@@ -282,20 +289,39 @@ export default function SantriDetailClient({
       ) : (
         <>
           {kategoriList.length > 1 && (
-            <div className="flex flex-wrap gap-2 mb-6 border-b border-line">
-              {kategoriList.map((k) => (
-                <button
-                  key={k.id}
-                  onClick={() => setActiveKategoriId(k.id)}
-                  className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition ${
-                    activeKategoriId === k.id
-                      ? 'border-forest-700 text-forest-800'
-                      : 'border-transparent text-ink-500 hover:text-ink-900'
-                  }`}
-                >
-                  {k.nama}
-                </button>
-              ))}
+            <div className="mb-6">
+              <div className="text-sm font-medium text-ink-700 mb-2">Pilih pelajaran:</div>
+              <div className="flex flex-wrap gap-2" role="tablist" aria-label="Kategori">
+                {kategoriList.map((k) => {
+                  const aktif = activeKategoriId === k.id
+                  const selesai = sudahHariIni(k.id)
+                  return (
+                    <button
+                      key={k.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={aktif}
+                      onClick={() => setActiveKategoriId(k.id)}
+                      className={`inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border-2 text-[15px] font-medium transition ${
+                        aktif
+                          ? 'bg-forest-700 border-forest-700 text-cream-50'
+                          : 'bg-white border-line text-ink-700 hover:border-forest-700'
+                      }`}
+                    >
+                      <span
+                        aria-hidden
+                        className={`w-2.5 h-2.5 rounded-full ${selesai ? 'bg-success-500' : aktif ? 'bg-cream-50/60' : 'bg-copper-500'}`}
+                      />
+                      {k.nama}
+                      <span className="sr-only">{selesai ? '(sudah diisi hari ini)' : '(belum diisi hari ini)'}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-2 text-xs text-ink-500">
+                <span className="inline-block w-2 h-2 rounded-full bg-success-500 mr-1" /> sudah diisi hari ini ·{' '}
+                <span className="inline-block w-2 h-2 rounded-full bg-copper-500 mr-1" /> belum
+              </p>
             </div>
           )}
 
@@ -311,18 +337,48 @@ export default function SantriDetailClient({
               )}
 
               <div className="mb-8">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-display text-2xl text-forest-800">
-                    Setoran baru
-                  </h2>
-                  <button
-                    onClick={() => setShowForm((v) => !v)}
-                    className="text-xs text-ink-500 hover:text-ink-900"
+                {/* Status hari ini: jawaban pertama yang dicari guru */}
+                <div
+                  role="status"
+                  className={`mb-4 rounded-2xl border-2 p-4 flex items-start gap-3 ${
+                    sudahHariIni(activeKategori.id)
+                      ? 'border-success-500/40 bg-success-500/10'
+                      : 'border-copper-500/40 bg-copper-500/10'
+                  }`}
+                >
+                  <span
+                    aria-hidden
+                    className={`shrink-0 w-9 h-9 rounded-full grid place-items-center text-lg font-bold text-white ${
+                      sudahHariIni(activeKategori.id) ? 'bg-success-500' : 'bg-copper-500'
+                    }`}
                   >
-                    {showForm ? 'Sembunyikan' : 'Tampilkan form'}
-                  </button>
+                    {sudahHariIni(activeKategori.id) ? '✓' : '!'}
+                  </span>
+                  <div>
+                    <div className="text-base font-semibold text-ink-900">
+                      {sudahHariIni(activeKategori.id)
+                        ? `Setoran ${activeKategori.nama} hari ini sudah diisi`
+                        : `Setoran ${activeKategori.nama} hari ini belum diisi`}
+                    </div>
+                    <div className="text-sm text-ink-700 mt-0.5">
+                      {sudahHariIni(activeKategori.id)
+                        ? 'Kalau ada yang salah, tekan Edit di Riwayat setoran di bawah.'
+                        : 'Isi form di bawah dari langkah 1 sampai selesai, lalu tekan Simpan.'}
+                    </div>
+                  </div>
                 </div>
-                {showForm && (
+                {sudahHariIni(activeKategori.id) && formTanggalLain !== activeKategori.id ? (
+                  <button
+                    type="button"
+                    onClick={() => setFormTanggalLain(activeKategori.id)}
+                    className="w-full sm:w-auto min-h-[48px] px-5 rounded-xl border-2 border-forest-700 text-forest-800 text-base font-medium hover:bg-forest-700 hover:text-cream-50 transition"
+                  >
+                    + Isi untuk tanggal lain
+                  </button>
+                ) : (
+                  <h2 className="font-display text-2xl text-forest-800 mb-4">Isi setoran</h2>
+                )}
+                {(!sudahHariIni(activeKategori.id) || formTanggalLain === activeKategori.id) && (
                   <ProgresForm
                     santriId={santri.id}
                     kategoriId={activeKategori.id}
@@ -334,6 +390,7 @@ export default function SantriDetailClient({
                     tanggalTerisi={filteredHistory.map(
                       (p) => p.tanggal.split('T')[0]
                     )}
+                    bukaOpsi={formTanggalLain === activeKategori.id}
                   />
                 )}
               </div>
@@ -481,7 +538,7 @@ function PoinSection({
 
       <div className="bg-cream-50 border border-line rounded-xl p-5 space-y-4">
         <div>
-          <label className="block text-xs font-medium text-ink-700 mb-1.5">
+          <label className="block text-sm font-medium text-ink-700 mb-1.5">
             Keterangan (opsional)
           </label>
           <input
@@ -489,12 +546,12 @@ function PoinSection({
             value={keterangan}
             onChange={(e) => setKeterangan(e.target.value)}
             placeholder="Misal: terlambat ke halaqoh, membantu teman..."
-            className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+            className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-ink-700 mb-2">
+          <label className="block text-sm font-medium text-ink-700 mb-2">
             Catat aksi
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -636,6 +693,7 @@ function ProgresForm({
   institusiId,
   isAdmin,
   tanggalTerisi,
+  bukaOpsi = false,
 }: {
   santriId: string
   kategoriId: number
@@ -646,6 +704,8 @@ function ProgresForm({
   isAdmin: boolean
   // tanggal yang sudah punya setoran di kategori ini (format YYYY-MM-DD)
   tanggalTerisi: string[]
+  /** true = bagian "Opsi lain" (tanggal) langsung terbuka. */
+  bukaOpsi?: boolean
 }) {
   const istilah = useIstilah()
   const { nilaiOptions } = istilah
@@ -665,6 +725,8 @@ function ProgresForm({
   const sembunyikanNilaiKelancaran =
     isPondok && !kategoriPakaiNilaiKelancaran(kategoriNama)
 
+  const hariIniTeks = tanggal === today() ? 'hari ini' : tanggal
+
   return (
     <form
       key={formKey}
@@ -683,238 +745,14 @@ function ProgresForm({
           }
         })
       }}
-      className="bg-cream-50 border border-forest-700/30 rounded-xl p-6 space-y-4"
+      className="bg-cream-50 border border-forest-700/30 rounded-2xl p-4 sm:p-6 space-y-5"
     >
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-xs font-medium text-ink-700 mb-1.5">
-            Tanggal
-          </label>
-          <input
-            name="tanggal"
-            type="date"
-            required
-            value={tanggal}
-            onChange={(e) => setTanggal(e.target.value)}
-            className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-          />
-        </div>
-        {progresType === 'tahfiz' && (
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Jenis kegiatan
-            </label>
-            <select
-              name="jenis_setoran"
-              defaultValue="hafalan_baru"
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-            >
-              {jenisSetoranOptions.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
-
-      {progresType === 'tahfiz' && (
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Surah mulai
-            </label>
-            <input
-              name="surah_mulai"
-              placeholder="Al-Baqarah"
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Ayat mulai
-            </label>
-            <input
-              name="ayat_mulai"
-              type="number"
-              min="1"
-              placeholder="255"
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Surah selesai
-            </label>
-            <input
-              name="surah_selesai"
-              placeholder="Al-Baqarah"
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Ayat selesai
-            </label>
-            <input
-              name="ayat_selesai"
-              type="number"
-              min="1"
-              placeholder="286"
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-            />
-          </div>
-        </div>
-      )}
-
-      {progresType === 'kitab' && (
-        <>
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-2">
-              Absen
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { value: 'true', label: 'Hadir' },
-                { value: 'false', label: 'Tidak hadir' },
-              ].map((k) => (
-                <label key={k.value} className="cursor-pointer inline-flex">
-                  <input
-                    type="radio"
-                    name="absen"
-                    value={k.value === 'true' ? 'false' : 'true'}
-                    className="peer sr-only"
-                    defaultChecked={k.value === 'true'}
-                  />
-                  <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
-                    {k.label}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-ink-700 mb-1.5">
-                Nama kitab
-              </label>
-              <input
-                name="kitab_nama"
-                placeholder="Fathul Qorib"
-                className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-700 mb-1.5">
-                Bab
-              </label>
-              <input
-                name="bab"
-                placeholder="Bab shalat jamaah"
-                className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-700 mb-1.5">
-                Halaman mulai
-              </label>
-              <input
-                name="halaman_mulai"
-                type="number"
-                min="1"
-                placeholder="24"
-                className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-ink-700 mb-1.5">
-                Halaman selesai
-              </label>
-              <input
-                name="halaman_selesai"
-                type="number"
-                min="1"
-                placeholder="31"
-                className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Kendala
-            </label>
-            <textarea
-              name="kendala"
-              rows={2}
-              placeholder="Kendala yang dihadapi santri..."
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700 resize-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-2">
-              Materi tersampaikan?
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { value: 'true', label: 'Ya, tersampaikan' },
-                { value: 'false', label: 'Tidak' },
-              ].map((k) => (
-                <label key={k.value} className="cursor-pointer inline-flex">
-                  <input
-                    type="radio"
-                    name="tersampaikan"
-                    value={k.value}
-                    className="peer sr-only"
-                    defaultChecked={k.value === 'true'}
-                  />
-                  <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
-                    {k.label}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-
-      {progresType === 'iqro' && (
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Jilid
-            </label>
-            <input
-              name="iqro_jilid"
-              type="number"
-              min="1"
-              max="6"
-              placeholder="3"
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Halaman
-            </label>
-            <input
-              name="iqro_halaman"
-              type="number"
-              min="1"
-              placeholder="12"
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
-            />
-          </div>
-        </div>
-      )}
-
+      {/* Langkah 1: kehadiran */}
+      <Langkah no={1} judul="Kehadiran" petunjuk="Pilih Hadir atau Tidak hadir.">
       {progresType !== 'kitab' && (
         <div>
-          <label className="block text-xs font-medium text-ink-700 mb-2">
-            Kehadiran
+          <label className="block text-sm font-medium text-ink-700 mb-2">
+            Hadir hari ini?
           </label>
           <div className="flex flex-wrap gap-2">
             {[
@@ -929,7 +767,7 @@ function ProgresForm({
                   className="peer sr-only"
                   defaultChecked={k.value === 'false'}
                 />
-                <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
+                <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
                   {k.label}
                 </span>
               </label>
@@ -937,10 +775,212 @@ function ProgresForm({
           </div>
         </div>
       )}
+      {progresType === 'kitab' && (
+        <>
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-2">
+              Hadir di kajian ini?
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { value: 'true', label: 'Hadir' },
+                { value: 'false', label: 'Tidak hadir' },
+              ].map((k) => (
+                <label key={k.value} className="cursor-pointer inline-flex">
+                  <input
+                    type="radio"
+                    name="absen"
+                    value={k.value === 'true' ? 'false' : 'true'}
+                    className="peer sr-only"
+                    defaultChecked={k.value === 'true'}
+                  />
+                  <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
+                    {k.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
 
+        </>
+      )}
+      </Langkah>
+
+      {/* Langkah 2: apa yang disetor */}
+      {(progresType === 'tahfiz' || progresType === 'kitab' || progresType === 'iqro') && (
+        <Langkah
+          no={2}
+          judul={progresType === 'tahfiz' ? 'Hafalan yang disetor' : progresType === 'kitab' ? 'Materi kitab' : 'Bacaan Iqro'}
+          petunjuk={
+            progresType === 'tahfiz'
+              ? 'Tulis surah dan nomor ayat dari awal sampai akhir setoran.'
+              : progresType === 'kitab'
+              ? 'Tulis nama kitab, bab, dan halaman yang dibaca.'
+              : 'Tulis jilid dan halaman terakhir yang dibaca.'
+          }
+        >
+          <div className="space-y-4">
+        {progresType === 'tahfiz' && (
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Jenis kegiatan
+            </label>
+            <select
+              name="jenis_setoran"
+              defaultValue="hafalan_baru"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+            >
+              {jenisSetoranOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      {progresType === 'tahfiz' && (
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Surah mulai
+            </label>
+            <input
+              name="surah_mulai"
+              placeholder="Al-Baqarah"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Ayat mulai
+            </label>
+            <input
+              name="ayat_mulai"
+              type="number"
+              min="1"
+              placeholder="255"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Surah selesai
+            </label>
+            <input
+              name="surah_selesai"
+              placeholder="Al-Baqarah"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Ayat selesai
+            </label>
+            <input
+              name="ayat_selesai"
+              type="number"
+              min="1"
+              placeholder="286"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+            />
+          </div>
+        </div>
+      )}
+      {progresType === 'kitab' && (
+        <>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1.5">
+                Nama kitab
+              </label>
+              <input
+                name="kitab_nama"
+                placeholder="Fathul Qorib"
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1.5">
+                Bab
+              </label>
+              <input
+                name="bab"
+                placeholder="Bab shalat jamaah"
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1.5">
+                Halaman mulai
+              </label>
+              <input
+                name="halaman_mulai"
+                type="number"
+                min="1"
+                placeholder="24"
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-ink-700 mb-1.5">
+                Halaman selesai
+              </label>
+              <input
+                name="halaman_selesai"
+                type="number"
+                min="1"
+                placeholder="31"
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+              />
+            </div>
+          </div>
+
+        </>
+      )}
+      {progresType === 'iqro' && (
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Jilid
+            </label>
+            <input
+              name="iqro_jilid"
+              type="number"
+              min="1"
+              max="6"
+              placeholder="3"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Halaman
+            </label>
+            <input
+              name="iqro_halaman"
+              type="number"
+              min="1"
+              placeholder="12"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+            />
+          </div>
+        </div>
+      )}
+          </div>
+        </Langkah>
+      )}
+
+      {/* Langkah 3: hasil */}
+      {(progresType === 'kitab' || !sembunyikanNilaiKelancaran) && (
+        <Langkah
+          no={progresType === 'tahfiz' || progresType === 'kitab' || progresType === 'iqro' ? 3 : 2}
+          judul="Hasil"
+          petunjuk="Pilih yang paling sesuai. Pilihan tengah sudah terpilih otomatis."
+        >
+          <div className="space-y-4">
       {progresType !== 'kitab' && !sembunyikanNilaiKelancaran && (
         <div>
-          <label className="block text-xs font-medium text-ink-700 mb-2">
+          <label className="block text-sm font-medium text-ink-700 mb-2">
             Kelancaran
           </label>
           <div className="flex flex-wrap gap-2">
@@ -956,7 +996,7 @@ function ProgresForm({
                   className="peer sr-only"
                   defaultChecked={k.value === 'true'}
                 />
-                <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
+                <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
                   {k.label}
                 </span>
               </label>
@@ -964,10 +1004,9 @@ function ProgresForm({
           </div>
         </div>
       )}
-
       {!sembunyikanNilaiKelancaran && (
       <div>
-        <label className="block text-xs font-medium text-ink-700 mb-2">
+        <label className="block text-sm font-medium text-ink-700 mb-2">
           Nilai
         </label>
         <div className="flex flex-wrap gap-2">
@@ -980,13 +1019,56 @@ function ProgresForm({
                 className="peer sr-only"
                 defaultChecked={k.value === 'sedang'}
               />
-              <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
+              <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
                 {k.label}
               </span>
             </label>
           ))}
         </div>
       </div>
+      )}
+      {progresType === 'kitab' && (
+        <>
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Kendala
+            </label>
+            <textarea
+              name="kendala"
+              rows={2}
+              placeholder="Kendala yang dihadapi santri..."
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15 resize-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-2">
+              Materi tersampaikan?
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { value: 'true', label: 'Ya, tersampaikan' },
+                { value: 'false', label: 'Tidak' },
+              ].map((k) => (
+                <label key={k.value} className="cursor-pointer inline-flex">
+                  <input
+                    type="radio"
+                    name="tersampaikan"
+                    value={k.value}
+                    className="peer sr-only"
+                    defaultChecked={k.value === 'true'}
+                  />
+                  <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
+                    {k.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+          </div>
+        </Langkah>
       )}
 
       {/* CUSTOM FIELDS dari admin */}
@@ -1003,17 +1085,45 @@ function ProgresForm({
         </div>
       )}
 
+      {/* Opsi lain: jarang dipakai, jadi disembunyikan dulu */}
+      <details open={bukaOpsi || undefined} className="group rounded-xl border border-line bg-white/60">
+        <summary className="cursor-pointer select-none list-none min-h-[44px] px-4 flex items-center justify-between gap-3 text-sm font-medium text-ink-700">
+          <span>
+            Opsi lain <span className="font-normal text-ink-500">(tanggal: {hariIniTeks}, catatan)</span>
+          </span>
+          <span className="text-ink-500 transition group-open:rotate-180" aria-hidden>
+            ▾
+          </span>
+        </summary>
+        <div className="px-4 pb-4 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
+              Tanggal setoran
+            </label>
+            <input
+              name="tanggal"
+              type="date"
+              required
+              value={tanggal}
+              onChange={(e) => setTanggal(e.target.value)}
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
+            />
+            <p className="mt-1 text-xs text-ink-500">Biarkan saja kalau setorannya hari ini.</p>
+          </div>
       <div>
-        <label className="block text-xs font-medium text-ink-700 mb-1.5">
-          Catatan / Keterangan (opsional)
+        <label className="block text-sm font-medium text-ink-700 mb-1.5">
+          Catatan (boleh dikosongkan)
         </label>
         <textarea
           name="catatan"
           rows={2}
-          placeholder="..."
-          className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700 resize-none"
+          placeholder="Misal: perlu diulang besok"
+          className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15 resize-none"
         />
       </div>
+
+        </div>
+      </details>
 
       {error && (
         <div className="p-3 bg-error-50 border border-error-500/30 rounded-lg text-sm text-error-500">
@@ -1038,20 +1148,51 @@ function ProgresForm({
         </div>
       )}
 
-      <div className="flex items-center gap-3">
+      {/* Tombol simpan: menempel di bawah layar HP supaya selalu terlihat */}
+      <div
+        className={`${sudahAda ? '' : 'sticky bottom-[calc(92px+env(safe-area-inset-bottom))] md:static'} z-10 -mx-1 px-1 pt-2 bg-gradient-to-t from-cream-50 via-cream-50 to-transparent`}
+      >
         <button
           type="submit"
           disabled={isPending || sudahAda}
-          className="bg-forest-700 hover:bg-forest-800 disabled:opacity-50 disabled:cursor-not-allowed text-cream-50 text-sm font-medium px-5 py-2 rounded-lg transition"
+          className="w-full min-h-[52px] bg-forest-700 hover:bg-forest-800 disabled:opacity-50 disabled:cursor-not-allowed text-cream-50 text-base font-semibold px-5 rounded-xl shadow-md transition"
         >
           {isPending
             ? 'Menyimpan...'
             : sudahAda
-            ? 'Sudah ada setoran hari ini'
-            : 'Simpan setoran'}
+            ? 'Sudah ada setoran di tanggal ini'
+            : '✓ Simpan setoran'}
         </button>
       </div>
     </form>
+  )
+}
+
+/** Satu langkah bernomor di form setoran (hanya tampilan). */
+function Langkah({
+  no,
+  judul,
+  petunjuk,
+  children,
+}: {
+  no: number
+  judul: string
+  petunjuk?: string
+  children: React.ReactNode
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex items-start gap-3">
+        <span className="shrink-0 w-8 h-8 rounded-full bg-forest-700 text-cream-50 text-sm font-semibold grid place-items-center">
+          {no}
+        </span>
+        <div>
+          <h3 className="text-base font-semibold text-forest-800 leading-tight">{judul}</h3>
+          {petunjuk && <p className="text-sm text-ink-500 mt-0.5">{petunjuk}</p>}
+        </div>
+      </div>
+      <div className="sm:pl-11">{children}</div>
+    </section>
   )
 }
 
@@ -1221,7 +1362,7 @@ function ProgresCard({
         <div className="flex flex-col items-end gap-1 shrink-0">
           <button
             onClick={() => setIsEditing(true)}
-            className="text-xs text-forest-700 hover:underline"
+            className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-lg border border-forest-700/40 text-sm font-medium text-forest-700 hover:bg-forest-700 hover:text-cream-50 transition"
           >
             Edit
           </button>
@@ -1234,7 +1375,7 @@ function ProgresCard({
               }
             }}
             disabled={isPending}
-            className="text-xs text-error-500 hover:underline disabled:opacity-50"
+            className="inline-flex items-center justify-center min-h-[40px] px-4 rounded-lg border border-error-500/40 text-sm font-medium text-error-500 hover:bg-error-50 disabled:opacity-50 transition"
           >
             Hapus
           </button>
@@ -1295,7 +1436,7 @@ function ProgresEditForm({
 
       <div className="grid sm:grid-cols-2 gap-4">
         <div>
-          <label className="block text-xs font-medium text-ink-700 mb-1.5">
+          <label className="block text-sm font-medium text-ink-700 mb-1.5">
             Tanggal
           </label>
           <input
@@ -1303,18 +1444,18 @@ function ProgresEditForm({
             type="date"
             required
             defaultValue={progres.tanggal.split('T')[0]}
-            className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+            className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
           />
         </div>
         {progresType === 'tahfiz' && (
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
               Jenis kegiatan
             </label>
             <select
               name="jenis_setoran"
               defaultValue={progres.jenis_setoran ?? 'hafalan_baru'}
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
             >
               {jenisSetoranOptions.map((o) => (
                 <option key={o.value} value={o.value}>
@@ -1329,17 +1470,17 @@ function ProgresEditForm({
       {progresType === 'tahfiz' && (
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
               Surah mulai
             </label>
             <input
               name="surah_mulai"
               defaultValue={progres.surah_mulai ?? ''}
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
               Ayat mulai
             </label>
             <input
@@ -1347,21 +1488,21 @@ function ProgresEditForm({
               type="number"
               min="1"
               defaultValue={progres.ayat_mulai ?? ''}
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
               Surah selesai
             </label>
             <input
               name="surah_selesai"
               defaultValue={progres.surah_selesai ?? ''}
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
               Ayat selesai
             </label>
             <input
@@ -1369,7 +1510,7 @@ function ProgresEditForm({
               type="number"
               min="1"
               defaultValue={progres.ayat_selesai ?? ''}
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
             />
           </div>
         </div>
@@ -1378,7 +1519,7 @@ function ProgresEditForm({
       {progresType === 'kitab' && (
         <>
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-2">
+            <label className="block text-sm font-medium text-ink-700 mb-2">
               Absen
             </label>
             <div className="flex flex-wrap gap-2">
@@ -1398,7 +1539,7 @@ function ProgresEditForm({
                         : String(progres.absen) === k.value
                     }
                   />
-                  <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
+                  <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
                     {k.label}
                   </span>
                 </label>
@@ -1408,27 +1549,27 @@ function ProgresEditForm({
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-ink-700 mb-1.5">
+              <label className="block text-sm font-medium text-ink-700 mb-1.5">
                 Nama kitab
               </label>
               <input
                 name="kitab_nama"
                 defaultValue={progres.kitab_nama ?? ''}
-                className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-ink-700 mb-1.5">
+              <label className="block text-sm font-medium text-ink-700 mb-1.5">
                 Bab
               </label>
               <input
                 name="bab"
                 defaultValue={progres.bab ?? ''}
-                className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-ink-700 mb-1.5">
+              <label className="block text-sm font-medium text-ink-700 mb-1.5">
                 Halaman mulai
               </label>
               <input
@@ -1436,11 +1577,11 @@ function ProgresEditForm({
                 type="number"
                 min="1"
                 defaultValue={progres.halaman_mulai ?? ''}
-                className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-ink-700 mb-1.5">
+              <label className="block text-sm font-medium text-ink-700 mb-1.5">
                 Halaman selesai
               </label>
               <input
@@ -1448,25 +1589,25 @@ function ProgresEditForm({
                 type="number"
                 min="1"
                 defaultValue={progres.halaman_selesai ?? ''}
-                className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
               Kendala
             </label>
             <textarea
               name="kendala"
               rows={2}
               defaultValue={progres.kendala ?? ''}
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700 resize-none"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15 resize-none"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-2">
+            <label className="block text-sm font-medium text-ink-700 mb-2">
               Materi tersampaikan?
             </label>
             <div className="flex flex-wrap gap-2">
@@ -1486,7 +1627,7 @@ function ProgresEditForm({
                         : String(progres.tersampaikan) === k.value
                     }
                   />
-                  <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
+                  <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
                     {k.label}
                   </span>
                 </label>
@@ -1499,7 +1640,7 @@ function ProgresEditForm({
       {progresType === 'iqro' && (
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
               Jilid
             </label>
             <input
@@ -1508,11 +1649,11 @@ function ProgresEditForm({
               min="1"
               max="6"
               defaultValue={progres.iqro_jilid ?? ''}
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-ink-700 mb-1.5">
+            <label className="block text-sm font-medium text-ink-700 mb-1.5">
               Halaman
             </label>
             <input
@@ -1520,7 +1661,7 @@ function ProgresEditForm({
               type="number"
               min="1"
               defaultValue={progres.iqro_halaman ?? ''}
-              className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+              className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
             />
           </div>
         </div>
@@ -1528,7 +1669,7 @@ function ProgresEditForm({
 
       {progresType !== 'kitab' && (
         <div>
-          <label className="block text-xs font-medium text-ink-700 mb-2">
+          <label className="block text-sm font-medium text-ink-700 mb-2">
             Kehadiran
           </label>
           <div className="flex flex-wrap gap-2">
@@ -1548,7 +1689,7 @@ function ProgresEditForm({
                       : String(progres.absen) === k.value
                   }
                 />
-                <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
+                <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
                   {k.label}
                 </span>
               </label>
@@ -1559,7 +1700,7 @@ function ProgresEditForm({
 
       {progresType !== 'kitab' && (
         <div>
-          <label className="block text-xs font-medium text-ink-700 mb-2">
+          <label className="block text-sm font-medium text-ink-700 mb-2">
             Kelancaran
           </label>
           <div className="flex flex-wrap gap-2">
@@ -1579,7 +1720,7 @@ function ProgresEditForm({
                       : String(progres.lancar) === k.value
                   }
                 />
-                <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
+                <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
                   {k.label}
                 </span>
               </label>
@@ -1589,7 +1730,7 @@ function ProgresEditForm({
       )}
 
       <div>
-        <label className="block text-xs font-medium text-ink-700 mb-2">
+        <label className="block text-sm font-medium text-ink-700 mb-2">
           Nilai
         </label>
         <div className="flex flex-wrap gap-2">
@@ -1602,7 +1743,7 @@ function ProgresEditForm({
                 className="peer sr-only"
                 defaultChecked={(progres.kualitas ?? 'sedang') === k.value}
               />
-              <span className="px-4 py-1.5 border border-line rounded-lg text-sm text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 transition">
+              <span className="inline-flex items-center justify-center min-h-[44px] px-5 border-2 border-line bg-white rounded-xl text-[15px] font-medium text-ink-700 peer-checked:bg-forest-700 peer-checked:text-cream-50 peer-checked:border-forest-700 peer-focus-visible:ring-2 peer-focus-visible:ring-copper-500 transition">
                 {k.label}
               </span>
             </label>
@@ -1629,14 +1770,14 @@ function ProgresEditForm({
       )}
 
       <div>
-        <label className="block text-xs font-medium text-ink-700 mb-1.5">
+        <label className="block text-sm font-medium text-ink-700 mb-1.5">
           Catatan / Keterangan (opsional)
         </label>
         <textarea
           name="catatan"
           rows={2}
           defaultValue={progres.catatan ?? ''}
-          className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700 resize-none"
+          className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15 resize-none"
         />
       </div>
 
@@ -1677,13 +1818,13 @@ function CustomFieldInput({
   if (field.type === 'select') {
     return (
       <div>
-        <label className="block text-xs font-medium text-ink-700 mb-1.5">
+        <label className="block text-sm font-medium text-ink-700 mb-1.5">
           {field.label}
         </label>
         <select
           name={name}
           defaultValue={String(dv)}
-          className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+          className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
         >
           <option value="">— Pilih —</option>
           {(field.options ?? []).map((opt) => (
@@ -1698,14 +1839,14 @@ function CustomFieldInput({
 
   return (
     <div>
-      <label className="block text-xs font-medium text-ink-700 mb-1.5">
+      <label className="block text-sm font-medium text-ink-700 mb-1.5">
         {field.label}
       </label>
       <input
         name={name}
         type={field.type === 'number' ? 'number' : 'text'}
         defaultValue={String(dv)}
-        className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
+        className="w-full min-h-[44px] px-3 py-2.5 bg-white border border-line rounded-xl text-base focus:outline-none focus:border-forest-700 focus:ring-2 focus:ring-forest-700/15"
       />
     </div>
   )

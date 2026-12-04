@@ -293,7 +293,10 @@ export default function LaporanMingguanClient({
                 </div>
 
                 {/* Dokumen yang dicetak */}
-                <div
+                                {/* Bisa digeser ke samping di HP; pembungkus ini tidak ikut dicetak/PDF */}
+                <div className="overflow-x-auto -mx-1 px-1">
+                <div style={{ minWidth: 640 }}>
+<div
                   ref={setRef(g.ustadzId)}
                   className="report-print bg-white"
                   style={{
@@ -679,6 +682,8 @@ export default function LaporanMingguanClient({
                       </div>
                     </div>
                   </div>
+                </div>
+                </div>
                 </div>
               </div>
             )

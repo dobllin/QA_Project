@@ -280,7 +280,10 @@ export default function LaporanClient({
           </p>
         </div>
       ) : (
-        <div
+                <div className="overflow-x-auto -mx-1 px-1">
+        {/* Bisa digeser ke samping di HP; pembungkus ini tidak ikut dicetak/PDF */}
+        <div style={{ minWidth: 640 }}>
+<div
           ref={printRef}
           className="report-print bg-white"
           style={{ fontFamily: "var(--font-fraunces), Georgia, serif", color: "#1C1A17" }}
@@ -736,6 +739,8 @@ export default function LaporanClient({
               </div>
             </div>
           </div>
+        </div>
+        </div>
         </div>
       )}
     </div>
