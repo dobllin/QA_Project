@@ -15,6 +15,7 @@
 // pernah menyentuh browser.
 // ============================================================
 
+import { tandaiSibuk } from '@/app/components/pembaruan-otomatis'
 import {
   createContext,
   useContext,
@@ -418,6 +419,7 @@ function useGenerator<T>(action: (input: T) => Promise<unknown>) {
 
   async function run(input: T, opts?: { alreadyHtml?: boolean }) {
     setLoading(true)
+    tandaiSibuk(true)
     setError('')
     setRaw('')
     setHtml('')
@@ -436,6 +438,7 @@ function useGenerator<T>(action: (input: T) => Promise<unknown>) {
         setError(msg || 'Gagal membuat. Coba lagi.')
       }
     } finally {
+      tandaiSibuk(false)
       setLoading(false)
     }
   }
