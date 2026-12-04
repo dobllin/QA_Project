@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server'
+import { createAdminClient } from '@/utils/supabase/admin'
 import { Building2, GraduationCap, TrendingUp, UserPlus, Users } from 'lucide-react'
 import PageHeader from '@/app/components/shell/page-header'
 import { QuickAction, StatCard } from '@/app/components/shell/cards'
@@ -25,7 +26,10 @@ export default async function SuperOverviewPage() {
         'tanggal',
         new Date(new Date().setDate(1)).toISOString().split('T')[0]
       ),
-    supabase.from('institusi').select('id, nama, jenis').order('nama'),
+    // Daftar institusi untuk dropdown rapor. Lewat koneksi server karena
+    // aturan akses (RLS) bisa menyembunyikan baris institusi dari client
+    // biasa. Aman: layout /super sudah memastikan ini super admin.
+    createAdminClient().from('institusi').select('id, nama, jenis').order('nama'),
   ])
 
   const stats = [

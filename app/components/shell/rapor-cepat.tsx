@@ -43,7 +43,16 @@ function Kerangka({ children, deskripsi }: { children: React.ReactNode; deskrips
 
 export function RaporCepatSuper({ institusi }: { institusi: { id: number; nama: string; jenis: string }[] }) {
   const [id, setId] = useState<string>(institusi[0] ? String(institusi[0].id) : '')
-  if (!institusi.length) return null
+  // Jangan pernah disembunyikan: kalau daftar kosong, beri tahu alasannya.
+  if (!institusi.length) {
+    return (
+      <Kerangka deskripsi="Belum ada institusi yang bisa dipilih.">
+        <p className="text-sm text-ink-700">
+          Daftar institusi kosong. Pastikan institusi sudah terdaftar di menu Institusi.
+        </p>
+      </Kerangka>
+    )
+  }
   return (
     <Kerangka deskripsi="Pilih institusi, lalu buka daftar rapor atau atur periode & mapping-nya.">
       <div className="grid sm:grid-cols-[1fr_auto_auto] gap-2 items-end">
