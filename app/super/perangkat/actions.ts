@@ -18,18 +18,90 @@
 
 import { createClient } from '@/utils/supabase/server'
 
-// Dicoba berurutan sampai ada yang berhasil.
-// - gemini-flash-latest   : alias Google ke Flash terbaru (auto-update)
-// - gemini-3.5-flash      : direkomendasikan Google
-// - gemini-3.5-flash-lite : lebih ringan, jarang penuh
-// - gemini-flash-lite-latest : cadangan terakhir
-// (gemini-2.5-flash TIDAK dipakai: diblokir untuk API key baru.)
-const MODEL_CHAIN = [
-  'gemini-flash-latest',
+// ------------------------------------------------------------
+// PEMILIHAN MODEL — dibuat tahan lama.
+//
+// Nama model Gemini sering berganti / dipensiunkan Google. Supaya tidak
+// perlu ubah kode tiap kali itu terjadi:
+//   1. gemini-flash-latest (alias resmi Google yg selalu ikut versi terbaru)
+//   2. Daftar model yang DITANYAKAN LANGSUNG ke Google (ListModels),
+//      disaring: hanya "flash" teks yang bisa generateContent, lalu
+//      diurutkan dari versi terbaru. Hasilnya di-cache 6 jam.
+//   3. Daftar cadangan tertulis (dipakai kalau ListModels gagal).
+// Model yang menjawab 404 ("tidak tersedia") dicatat & dilewati
+// pada permintaan berikutnya.
+// ------------------------------------------------------------
+const MODEL_ALIAS = ['gemini-flash-latest']
+const MODEL_CADANGAN = [
   'gemini-3.5-flash',
   'gemini-3.5-flash-lite',
   'gemini-flash-lite-latest',
 ]
+
+const CACHE_MS = 6 * 60 * 60 * 1000
+let cacheModel: { list: string[]; at: number } | null = null
+const modelDiblokir = new Map<string, number>() // nama -> waktu kena 404
+let modelTerakhirBerhasil: string | null = null // dicoba paling awal berikutnya
+
+// Skor urutan: alias -latest dulu, lalu versi tertinggi; non-lite di depan lite.
+function skorModel(nama: string): number {
+  const lite = nama.includes('lite') ? 1 : 0
+  if (nama.endsWith('-latest')) return 10_000 - lite * 1_000
+  const m = nama.match(/gemini-(\d+)(?:\.(\d+))?/)
+  const versi = m ? Number(m[1]) * 100 + Number(m[2] ?? 0) : 0
+  return versi - lite * 50
+}
+
+async function cariModelTersedia(apiKey: string): Promise<string[]> {
+  if (cacheModel && Date.now() - cacheModel.at < CACHE_MS) return cacheModel.list
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000&key=${apiKey}`,
+      { signal: AbortSignal.timeout(10_000), cache: 'no-store' }
+    )
+    if (!res.ok) return []
+    const data = (await res.json()) as {
+      models?: { name?: string; supportedGenerationMethods?: string[] }[]
+    }
+    const list = (data.models ?? [])
+      .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+      .map((m) => (m.name ?? '').replace(/^models\//, ''))
+      .filter(
+        (n) =>
+          n.startsWith('gemini') &&
+          n.includes('flash') &&
+          // buang varian khusus (gambar, suara, live, dll) & preview/eksperimen
+          !/(image|tts|audio|live|embed|preview|exp|robotics|computer|thinking)/.test(n)
+      )
+      .sort((a, b) => skorModel(b) - skorModel(a))
+      .slice(0, 6)
+    if (list.length) cacheModel = { list, at: Date.now() }
+    return list
+  } catch {
+    return []
+  }
+}
+
+async function daftarModel(apiKey: string): Promise<string[]> {
+  const ditemukan = await cariModelTersedia(apiKey)
+  const semua = [
+    modelTerakhirBerhasil,
+    process.env.GEMINI_MODEL,
+    process.env.GEMINI_FALLBACK_MODEL,
+    ...MODEL_ALIAS,
+    ...ditemukan,
+    ...MODEL_CADANGAN,
+  ]
+    .map((m) => m?.trim())
+    .filter((m): m is string => !!m)
+  const unik = Array.from(new Set(semua))
+  // Lewati model yang baru-baru ini 404 (kecuali kalau semuanya kena).
+  const aktif = unik.filter((m) => {
+    const t = modelDiblokir.get(m)
+    return !t || Date.now() - t > CACHE_MS
+  })
+  return aktif.length ? aktif : unik
+}
 
 // ------------------------------------------------------------
 // Guard: pastikan pemanggil adalah super admin.
@@ -68,14 +140,7 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
 
   // Urutan model yang dicoba. Kalau satu penuh (503/429), sudah tidak
   // tersedia (404), atau terlalu lama, otomatis pindah ke berikutnya.
-  // Nama dari env (kalau ada) dicoba paling awal.
-  const attempts = Array.from(
-    new Set(
-      [process.env.GEMINI_MODEL, process.env.GEMINI_FALLBACK_MODEL, ...MODEL_CHAIN]
-        .map((m) => m?.trim())
-        .filter((m): m is string => !!m)
-    )
-  )
+  const attempts = await daftarModel(apiKey)
 
   const payload = {
     contents: [{ parts: [{ text: userPrompt }] }],
@@ -109,7 +174,11 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<str
       }
     }
 
-    if (res?.ok) break
+    if (res?.ok) {
+      modelTerakhirBerhasil = attempts[i]
+      break
+    }
+    if (res?.status === 404) modelDiblokir.set(attempts[i], Date.now())
 
     // 404 (model tidak tersedia utk key ini), 429, 5xx, timeout/jaringan
     // → coba model berikutnya. Error lain (400/401/403) langsung berhenti.
