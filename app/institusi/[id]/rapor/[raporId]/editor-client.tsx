@@ -11,7 +11,6 @@
 // ============================================================
 
 import { useMemo, useState, useTransition } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { NilaiRow, RaporLengkap } from '@/lib/rapor/server'
 import {
@@ -24,6 +23,7 @@ import {
 } from '@/lib/rapor/template'
 import { cariPredikat, formatNilai, nilaiEfektif, teksCapaian } from '@/lib/rapor/hitung'
 import DokumenRapor, { GAYA_RAPOR } from '../dokumen-rapor'
+import PageHeader from '@/app/components/shell/page-header'
 import { fontArab } from '../font-arab'
 import {
   bukaKembaliRapor,
@@ -433,30 +433,28 @@ export default function EditorClient(props: Props) {
 
   return (
     <div className={fontArab.variable}>
-      {/* Kepala */}
-      <div className="mb-6">
-        <Link href={`/institusi/${institusiId}/rapor`} className="text-xs text-ink-500 hover:text-ink-900">
-          ← Kembali ke daftar rapor
-        </Link>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-              {labelJenis} · {judulDokumen(jenis, rapor.jenis_penilaian)}
-            </div>
-            <h1 className="font-display text-4xl text-forest-800 leading-tight">{santri.nama}</h1>
-            <p className="mt-2 text-sm text-ink-500">
-              Kelas {santri.kelas || '—'} · {props.periodeLabel} ·{' '}
-              {final ? (
-                <span className="text-success-500 font-medium">Final</span>
-              ) : (
-                <span className="text-copper-600 font-medium">Draf</span>
-              )}
-              {rapor.ditarik_pada && (
-                <> · ditarik {new Date(rapor.ditarik_pada).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</>
-              )}
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+      <PageHeader
+        back={{ href: `/institusi/${institusiId}/rapor`, label: 'Kembali ke daftar rapor' }}
+        eyebrow={
+          <>
+            {labelJenis} · {judulDokumen(jenis, rapor.jenis_penilaian)}
+          </>
+        }
+        title={santri.nama}
+        subtitle={
+          <>
+            Kelas {santri.kelas || '—'} · {props.periodeLabel} ·{' '}
+            {final ? (
+              <span className="text-success-500 font-medium">Final</span>
+            ) : (
+              <span className="text-copper-600 font-medium">Draf</span>
+            )}
+            {rapor.ditarik_pada && (
+              <> · ditarik {new Date(rapor.ditarik_pada).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</>
+            )}
+          </>
+        }
+        actions={<>
             {!final && jenis !== 'perkembangan' && (
               <button className={btnGaris} disabled={pending} onClick={tarik}>
                 Tarik dari Nilai Kajian
@@ -479,9 +477,8 @@ export default function EditorClient(props: Props) {
             >
               Cetak / PDF
             </a>
-          </div>
-        </div>
-      </div>
+</>}
+      />
 
       {pesan && (
         <div

@@ -10,6 +10,7 @@ import { createAdminClient } from '@/utils/supabase/admin'
 import { cekAkses, labelPeriode, type AksesRapor, type Periode } from '@/lib/rapor/server'
 import { JENIS_DOKUMEN, JENIS_PENILAIAN, type JenisDokumen, type JenisPenilaian } from '@/lib/rapor/template'
 import RaporClient from './rapor-client'
+import PageHeader from '@/app/components/shell/page-header'
 
 const NO_MATCH = '00000000-0000-0000-0000-000000000000'
 
@@ -42,7 +43,7 @@ export default async function RaporPage({
   if (periodeError) {
     return (
       <div className="max-w-2xl">
-        <h1 className="font-display text-4xl text-forest-800 mb-4">Rapor</h1>
+        <PageHeader eyebrow="Laporan hasil belajar" title="Rapor" />
         <div className="bg-error-50 border border-error-500/30 text-ink-900 rounded-xl p-5 text-sm leading-relaxed">
           <p className="font-medium mb-2">Database rapor belum disiapkan.</p>
           <p>

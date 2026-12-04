@@ -1,6 +1,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import { logout } from './login/actions'
+import BrandLogo from '@/app/components/shell/brand-logo'
 
 export default async function HomePage() {
   const supabase = await createClient()
@@ -61,11 +62,12 @@ function StatusPage({
   return (
     <div className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-md">
-        <div className="text-xs font-medium uppercase tracking-widest text-ink-500 mb-3 text-center">
-          Sistem Pesantren
+        <div className="flex flex-col items-center gap-3 mb-4">
+          <BrandLogo size="lg" />
+          <div className="qa-eyebrow">Sistem Pesantren</div>
         </div>
         <div className="bg-cream-50 rounded-2xl border border-line p-8 text-center">
-          <h1 className="font-display text-2xl text-forest-800 mb-3 leading-tight">
+          <h1 className="qa-page-title mb-3" style={{ fontSize: 26 }}>
             {title}
           </h1>
           <p className="text-sm text-ink-500 mb-6 leading-relaxed">{message}</p>

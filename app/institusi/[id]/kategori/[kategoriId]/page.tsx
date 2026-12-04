@@ -1,8 +1,8 @@
 import { createClient } from '@/utils/supabase/server'
 import { redirect, notFound } from 'next/navigation'
-import Link from 'next/link'
 import SetoranClient from './setoran-client'
 import { getIstilah } from '@/lib/istilah'
+import PageHeader from '@/app/components/shell/page-header'
 
 type ProgresType = 'tahfiz' | 'kitab' | 'iqro' | 'other'
 
@@ -145,25 +145,17 @@ export default async function KategoriSetoranPage({
 
   return (
     <div>
-      <Link
-        href={`/institusi/${institusiId}/kategori`}
-        className="text-xs text-ink-500 hover:text-forest-800 transition"
-      >
-        ← Kategori saya
-      </Link>
-
-      <div className="mt-4 mb-10">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          Input setoran · {hariIni}
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          {kategori.nama}
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          {santri.length} santri yang kamu ampu di kategori ini. Klik nama santri
-          untuk isi absen dan setoran hari ini.
-        </p>
-      </div>
+      <PageHeader
+        back={{ href: `/institusi/${institusiId}/kategori`, label: 'Kategori saya' }}
+        eyebrow={<>Input setoran · {hariIni}</>}
+        title={kategori.nama}
+        subtitle={
+          <>
+            {santri.length} santri yang kamu ampu di kategori ini. Klik nama santri
+            untuk isi absen dan setoran hari ini.
+          </>
+        }
+      />
 
       {kategori.target && (
         <div className="mb-6 rounded-xl border border-forest-700/25 bg-cream-100 p-4">

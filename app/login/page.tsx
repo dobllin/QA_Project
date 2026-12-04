@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { login } from './actions'
+import BrandLogo from '@/app/components/shell/brand-logo'
 
 export default async function LoginPage({
   searchParams,
@@ -14,15 +15,16 @@ export default async function LoginPage({
     <div className="min-h-screen flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
+          <BrandLogo size="lg" className="mb-5" />
+          <div className="qa-eyebrow mb-2">
             Selamat datang
           </div>
-          <h1 className="font-display text-4xl text-forest-800 leading-none">
+          <h1 className="qa-page-title">
             Sistem Pesantren
           </h1>
         </div>
 
-        <div className="divider-double mb-8" />
+        <div className="qa-page-rule mb-8" />
 
         <div className="bg-cream-50 border border-line rounded-2xl p-7">
           {resetOk && (

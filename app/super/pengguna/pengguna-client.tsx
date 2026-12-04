@@ -8,6 +8,7 @@ import {
   removeFromInstitusi,
   deleteUser,
 } from './actions'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Institusi = { id: number; nama: string; jenis: string }
 type Assignment = {
@@ -56,28 +57,20 @@ export default function PenggunaClient({
 
   return (
     <div>
-      <div className="mb-10 flex items-start justify-between gap-6">
-        <div>
-          <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-            Kelola
-          </div>
-          <h1 className="font-display text-5xl text-forest-800 leading-none">
-            Pengguna
-          </h1>
-          <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-            Semua akun yang bisa masuk ke sistem — super admin, admin institusi,
-            ustadz, dan ustadzah.
-          </p>
-        </div>
-        <button
+      <PageHeader
+        eyebrow="Kelola"
+        title="Pengguna"
+        subtitle={<>Semua akun yang bisa masuk ke sistem — super admin, admin institusi,
+            ustadz, dan ustadzah.</>}
+        actions={<>
+<button
           onClick={() => setShowForm((v) => !v)}
-          className="shrink-0 bg-forest-700 hover:bg-forest-800 text-cream-50 text-sm font-medium px-5 py-2.5 rounded-lg transition"
+          className="bg-forest-700 hover:bg-forest-800 text-cream-50 text-sm font-medium px-5 py-2.5 rounded-lg transition"
         >
           {showForm ? 'Batal' : 'Tambah pengguna'}
         </button>
-      </div>
-
-      <div className="divider-double mb-8" />
+        </>}
+      />
 
       {showForm && (
         <TambahForm

@@ -3,6 +3,22 @@
 import { useState, useTransition } from 'react'
 import { useIstilah } from '@/app/components/istilah-context'
 import { updateSantri, deleteSantri } from './santri/actions'
+import PageHeader from '@/app/components/shell/page-header'
+import { StatCard } from '@/app/components/shell/cards'
+import { RaporCepatInstitusi } from '@/app/components/shell/rapor-cepat'
+import { BarChart3, CalendarCheck, GraduationCap, Shapes, Sparkles, TrendingUp, Users } from 'lucide-react'
+
+// Ikon kartu statistik berdasarkan label (hanya tampilan).
+function ikonStat(label: string) {
+  const l = label.toLowerCase()
+  if (l.includes('terdaftar')) return GraduationCap
+  if (l.includes('kategori')) return Shapes
+  if (l.includes('pengajar')) return Users
+  if (l.includes('progres')) return TrendingUp
+  if (l.includes('hadir')) return CalendarCheck
+  if (l.includes('lancar')) return Sparkles
+  return BarChart3
+}
 
 type Institusi = { nama: string; jenis: string }
 type Stat = { label: string; value: number | string; suffix?: string }
@@ -27,11 +43,14 @@ export default function AdminOverviewClient({
   stats,
   santriList,
   institusiId,
+  adaPeriode = null,
 }: {
   institusi: Institusi
   stats: Stat[]
   santriList: SantriRow[]
   institusiId: number
+  /** Untuk kartu akses cepat rapor. */
+  adaPeriode?: boolean | null
 }) {
   const istilah = useIstilah()
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -49,38 +68,31 @@ export default function AdminOverviewClient({
 
   return (
     <div>
-      <div className="mb-10">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          {jenisLabel[institusi.jenis] ?? institusi.jenis} · Ringkasan
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          {institusi.nama}
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Kelola santri, kategori pembelajaran, dan pengajar institusi ini dari
-          panel di samping.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow={<>{jenisLabel[institusi.jenis] ?? institusi.jenis} · Ringkasan</>}
+        title={<>{institusi.nama}</>}
+        subtitle={<>Kelola santri, kategori pembelajaran, dan pengajar institusi ini dari
+          panel di samping.</>}
+      />
 
-      <div className="divider-double mb-8" />
+      <RaporCepatInstitusi institusiId={institusiId} isAdmin adaPeriode={adaPeriode} />
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 mb-12">
-        {stats.map((s) => (
-          <div
-            key={s.label}
-            className="bg-cream-50 border border-line rounded-xl p-4"
-          >
-            <div className="text-[10px] text-ink-500 mb-1 uppercase tracking-wider">
-              {s.label}
-            </div>
-            <div className="font-display text-2xl text-forest-800">
-              {s.value}
-              {s.suffix && (
-                <span className="text-lg text-ink-500 ml-0.5">{s.suffix}</span>
-              )}
-            </div>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-12">
+        {stats.map((s, i) => {
+          // Kartu persentase (kehadiran / kelancaran) diberi progress bar.
+          const persen = s.suffix === '%' && typeof s.value === 'number' ? s.value : undefined
+          return (
+            <StatCard
+              key={s.label}
+              label={s.label}
+              value={s.value}
+              suffix={s.suffix || undefined}
+              icon={ikonStat(s.label)}
+              progress={persen}
+              urutan={i + 1}
+            />
+          )
+        })}
       </div>
 
       <div>

@@ -13,6 +13,7 @@ import {
   bulkSetHadir,
   type StatusKehadiran,
 } from './actions'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Santri = {
   id: string
@@ -126,20 +127,12 @@ export default function KehadiranClient({
 
   return (
     <div>
-      <div className="mb-8">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          {jenisLabel[institusi.jenis] ?? 'Kelola'}
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          Kehadiran
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Catat kehadiran {istilah.murid} per hari. Klik status untuk
-          set/ganti, klik yang aktif lagi buat batalin.
-        </p>
-      </div>
-
-      <div className="divider-double mb-6" />
+      <PageHeader
+        eyebrow={<>{jenisLabel[institusi.jenis] ?? 'Kelola'}</>}
+        title="Kehadiran"
+        subtitle={<>Catat kehadiran {istilah.murid} per hari. Klik status untuk
+          set/ganti, klik yang aktif lagi buat batalin.</>}
+      />
 
       {/* Pilih tanggal + summary */}
       <div className="bg-cream-50 border border-line rounded-xl p-5 mb-6">

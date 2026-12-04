@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { logout } from '../login/actions'
+import BrandLogo from '@/app/components/shell/brand-logo'
 
 const peranLabel: Record<string, string> = {
   ustadz: 'Ustadz',
@@ -69,20 +70,18 @@ export default async function InstitusiPickerPage() {
   // 2+ institusi → tampil picker
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="border-b border-line bg-cream-50">
-        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div>
-            <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600">
-              {profile.nama}
-            </div>
-            <div className="text-xs text-ink-500 mt-0.5">
-              Kamu handle {uniqueInstitusi.length} institusi
-            </div>
+      <header style={{ background: 'var(--qa-sidebar-bg)' }}>
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+          <BrandLogo size="md" />
+          <div className="min-w-0 flex-1">
+            <div className="qa-eyebrow-dark">{profile.nama}</div>
+            <div className="qa-brand-name">QAIS</div>
+            <div className="qa-brand-sub">Kamu handle {uniqueInstitusi.length} institusi</div>
           </div>
           <form action={logout}>
             <button
               type="submit"
-              className="text-xs text-ink-500 hover:text-ink-900 border border-line rounded-lg px-3 py-1.5 transition"
+              className="min-h-[44px] text-sm text-white/90 hover:text-white border border-white/20 rounded-xl px-4 transition"
             >
               Keluar
             </button>
@@ -93,10 +92,10 @@ export default async function InstitusiPickerPage() {
       <main className="flex-1 flex items-start justify-center p-6 pt-16">
         <div className="w-full max-w-2xl">
           <div className="mb-10 text-center">
-            <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
+            <div className="qa-eyebrow mb-2">
               Pilih institusi
             </div>
-            <h1 className="font-display text-5xl text-forest-800 leading-none">
+            <h1 className="qa-page-title">
               Mau masuk ke mana?
             </h1>
             <p className="mt-4 text-sm text-ink-500 leading-relaxed">
@@ -104,14 +103,14 @@ export default async function InstitusiPickerPage() {
             </p>
           </div>
 
-          <div className="divider-double mb-8" />
+          <div className="qa-page-rule mb-8" />
 
           <div className="grid gap-3">
             {uniqueInstitusi.map(({ institusi, perans }) => (
               <Link
                 key={institusi.id}
                 href={`/institusi/${institusi.id}`}
-                className="group bg-cream-50 border border-line rounded-xl p-6 hover:border-forest-700 transition"
+                className="group qa-card qa-card--hover p-6"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div>

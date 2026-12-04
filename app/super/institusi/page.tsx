@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server'
+import PageHeader from '@/app/components/shell/page-header'
 
 export default async function InstitusiPage() {
   const supabase = await createClient()
@@ -43,20 +44,12 @@ export default async function InstitusiPage() {
 
   return (
     <div>
-      <div className="mb-10">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          Kelola
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          Institusi
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Tiga lembaga pendidikan yang dikelola sistem — masing-masing dengan
-          santri, kategori, dan pengajarnya sendiri.
-        </p>
-      </div>
-
-      <div className="divider-double mb-8" />
+      <PageHeader
+        eyebrow="Kelola"
+        title="Institusi"
+        subtitle={<>Tiga lembaga pendidikan yang dikelola sistem — masing-masing dengan
+          santri, kategori, dan pengajarnya sendiri.</>}
+      />
 
       <div className="grid gap-4">
         {stats.map((inst) => (

@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation'
 import { useState, useTransition, useMemo } from 'react'
 import { useIstilah } from '@/app/components/istilah-context'
 import { createTarget, updateTargetStatus, deleteTarget } from './actions'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Ustadz = {
   id: string
@@ -111,29 +112,21 @@ export default function TargetClient({
 
   return (
     <div>
-      <div className="mb-8 flex items-start justify-between gap-6">
-        <div>
-          <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-            {jenisLabel[institusi.jenis] ?? 'Kelola'}
-          </div>
-          <h1 className="font-display text-5xl text-forest-800 leading-none">
-            Target
-          </h1>
-          <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-            {isAdmin
+      <PageHeader
+        eyebrow={<>{jenisLabel[institusi.jenis] ?? 'Kelola'}</>}
+        title="Target"
+        subtitle={<>{isAdmin
               ? 'Kelola target pengajaran ustadz per kategori. Progress dihitung otomatis dari setoran.'
-              : 'Target pengajaran kamu. Progress otomatis dari setoran yang kamu input.'}
-          </p>
-        </div>
-        <button
+              : 'Target pengajaran kamu. Progress otomatis dari setoran yang kamu input.'}</>}
+        actions={<>
+<button
           onClick={() => setShowForm((v) => !v)}
-          className="shrink-0 bg-forest-700 hover:bg-forest-800 text-cream-50 text-sm font-medium px-5 py-2.5 rounded-lg transition"
+          className="bg-forest-700 hover:bg-forest-800 text-cream-50 text-sm font-medium px-5 py-2.5 rounded-lg transition"
         >
           {showForm ? 'Batal' : '+ Target baru'}
         </button>
-      </div>
-
-      <div className="divider-double mb-6" />
+        </>}
+      />
 
       {showForm && (
         <TargetForm

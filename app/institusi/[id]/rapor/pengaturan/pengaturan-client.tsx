@@ -5,7 +5,6 @@
 // ============================================================
 
 import { useState, useTransition } from 'react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { Periode } from '@/lib/rapor/server'
 import {
@@ -19,6 +18,7 @@ import {
 import { saranMapping, type KategoriInfo } from '@/lib/rapor/hitung'
 import { hapusPeriode, simpanPengaturan, simpanPeriode } from '../actions'
 import { fontArab } from '../font-arab'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Props = {
   institusiId: number
@@ -87,10 +87,12 @@ export default function PengaturanClient({ institusiId, config: awal, periode, k
 
   return (
     <div className={fontArab.variable}>
-      <Link href={`/institusi/${institusiId}/rapor`} className="text-xs text-ink-500 hover:text-ink-900">
-        ← Kembali ke rapor
-      </Link>
-      <h1 className="font-display text-4xl text-forest-800 mt-3 mb-6">Pengaturan rapor</h1>
+      <PageHeader
+        back={{ href: `/institusi/${institusiId}/rapor`, label: 'Kembali ke rapor' }}
+        eyebrow="Rapor"
+        title="Pengaturan rapor"
+        subtitle="Periode semester, kop & logo, skala predikat, baris & kitab, dan mapping kajian ke baris rapor."
+      />
 
       <div className="flex flex-wrap gap-2 mb-6">
         {TAB.map(([v, l]) => (

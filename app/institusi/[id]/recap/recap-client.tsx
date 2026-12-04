@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useIstilah } from '@/app/components/istilah-context'
 import Link from 'next/link'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Institusi = { id: number; nama: string; jenis: string }
 
@@ -82,21 +83,13 @@ export default function RecapClient({
 
   return (
     <div>
-      <div className="mb-10">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          {istilah.jenisLabel} · Recap
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          Recap poin {istilah.murid}
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          {isAdmin
+      <PageHeader
+        eyebrow={<>{istilah.jenisLabel} · Recap</>}
+        title={<>Recap poin {istilah.murid}</>}
+        subtitle={<>{isAdmin
             ? `Riwayat perubahan poin ${istilah.murid} di institusi ini beserta keterangannya.`
-            : `Riwayat perubahan poin yang kamu input untuk ${istilah.murid} ampuanmu.`}
-        </p>
-      </div>
-
-      <div className="divider-double mb-8" />
+            : `Riwayat perubahan poin yang kamu input untuk ${istilah.murid} ampuanmu.`}</>}
+      />
 
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mb-8">
         <div className="bg-cream-50 border border-line rounded-xl p-4">

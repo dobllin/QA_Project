@@ -9,6 +9,7 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 import { useIstilah } from '@/app/components/istilah-context'
 import Image from 'next/image'
+import PageHeader from '@/app/components/shell/page-header'
 
 type CustomField = {
   key: string
@@ -210,28 +211,24 @@ export default function LaporanClient({
     <div>
       {/* PICKER */}
       <div className="mb-8">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-              Laporan Bulanan
-            </div>
-            <h1 className="font-display text-5xl text-forest-800 leading-none">
-              Laporan
-            </h1>
-            <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
+        <PageHeader
+          eyebrow="Laporan Bulanan"
+          title="Laporan"
+          subtitle={
+            <>
               Cetak rapor bulanan {istilah.murid} buat wali murid. Pilih{' '}
               {istilah.murid} dan bulan, lalu download PDF.
-            </p>
-          </div>
-          <Link
-            href={`/institusi/${institusiId}/target`}
-            className="shrink-0 inline-flex items-center gap-1.5 text-sm text-forest-700 hover:text-forest-800 border border-forest-700/30 hover:border-forest-700 rounded-lg px-4 py-2 transition"
-          >
-            → Lihat Target Ustadz
-          </Link>
-        </div>
-
-        <div className="divider-double mb-6 mt-6" />
+            </>
+          }
+          actions={
+            <Link
+              href={`/institusi/${institusiId}/target`}
+              className="inline-flex items-center gap-1.5 text-sm text-forest-700 hover:text-forest-800 border border-forest-700/30 hover:border-forest-700 rounded-lg px-4 py-2 transition"
+            >
+              → Lihat Target Ustadz
+            </Link>
+          }
+        />
 
         <div className="grid sm:grid-cols-[1fr_220px_auto] gap-3 items-end bg-cream-50 border border-line rounded-xl p-5">
           <div>

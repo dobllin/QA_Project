@@ -10,7 +10,17 @@
 import { useState, useTransition } from 'react'
 import { ubahPasswordSendiri } from '@/app/account/actions'
 
-export default function GantiPassword() {
+export default function GantiPassword({
+  className,
+  children,
+  onBuka,
+}: {
+  /** Kelas tombol pemicu (shell memakai gaya item sidebar). */
+  className?: string
+  /** Isi tombol pemicu (ikon + label). Default: teks "Ganti password". */
+  children?: React.ReactNode
+  onBuka?: () => void
+} = {}) {
   const [buka, setBuka] = useState(false)
   const [pw, setPw] = useState('')
   const [pw2, setPw2] = useState('')
@@ -39,25 +49,44 @@ export default function GantiPassword() {
     })
   }
 
+  const tutup = () => setBuka(false)
+
   return (
-    <div>
+    <>
       <button
         type="button"
         onClick={() => {
-          setBuka((v) => !v)
+          setBuka(true)
           setPesan(null)
           setPw('')
           setPw2('')
+          onBuka?.()
         }}
-        className="text-xs text-ink-500 hover:text-ink-900 transition"
+        className={className ?? 'text-xs text-ink-500 hover:text-ink-900 transition'}
       >
-        {buka ? 'Tutup ganti password' : 'Ganti password'}
+        {children ?? 'Ganti password'}
       </button>
 
       {buka && (
-        <div className="mt-2 p-3 bg-cream-100 border border-line rounded-lg space-y-2">
+        <>
+          <button type="button" aria-label="Tutup" className="qa-sheet-bg" onClick={tutup} />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="judul-ganti-password"
+            className="qa-dialog space-y-3"
+            onKeyDown={(e) => e.key === 'Escape' && tutup()}
+          >
+          <div className="flex items-center justify-between">
+            <div id="judul-ganti-password" className="font-display text-xl text-forest-800">
+              Ganti password
+            </div>
+            <button type="button" onClick={tutup} className="text-sm text-ink-500 hover:text-ink-900 px-2 py-1">
+              Tutup
+            </button>
+          </div>
           <div>
-            <label className="block text-[11px] font-medium text-ink-700 mb-1">
+            <label className="block text-xs font-medium text-ink-700 mb-1">
               Password baru
             </label>
             <input
@@ -65,11 +94,11 @@ export default function GantiPassword() {
               value={pw}
               onChange={(e) => setPw(e.target.value)}
               placeholder="Minimal 6 karakter"
-              className="w-full px-2.5 py-1.5 bg-cream-50 border border-line rounded-md text-sm focus:outline-none focus:border-forest-700"
+              className="w-full px-3 py-2 bg-white border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-ink-700 mb-1">
+            <label className="block text-xs font-medium text-ink-700 mb-1">
               Ulangi password baru
             </label>
             <input
@@ -77,7 +106,7 @@ export default function GantiPassword() {
               value={pw2}
               onChange={(e) => setPw2(e.target.value)}
               placeholder="Ketik ulang"
-              className="w-full px-2.5 py-1.5 bg-cream-50 border border-line rounded-md text-sm focus:outline-none focus:border-forest-700"
+              className="w-full px-3 py-2 bg-white border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
             />
           </div>
 
@@ -85,7 +114,7 @@ export default function GantiPassword() {
             type="button"
             onClick={simpan}
             disabled={isPending}
-            className="w-full bg-forest-700 hover:bg-forest-800 disabled:opacity-50 text-cream-50 text-xs font-medium px-3 py-1.5 rounded-md transition"
+            className="w-full bg-forest-700 hover:bg-forest-800 disabled:opacity-50 text-cream-50 text-sm font-medium px-3 py-2.5 rounded-lg transition"
           >
             {isPending ? 'Menyimpan...' : 'Simpan password baru'}
           </button>
@@ -101,8 +130,9 @@ export default function GantiPassword() {
               {pesan.teks}
             </div>
           )}
-        </div>
+          </div>
+        </>
       )}
-    </div>
+    </>
   )
 }

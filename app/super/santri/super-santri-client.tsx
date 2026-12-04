@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Santri = {
   id: string
@@ -58,19 +59,11 @@ export default function SuperSantriClient({
 
   return (
     <div>
-      <div className="mb-10">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          Pantau
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          Semua santri
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Dashboard santri per institusi. Data ini diinput oleh admin masing-masing.
-        </p>
-      </div>
-
-      <div className="divider-double mb-8" />
+      <PageHeader
+        eyebrow="Pantau"
+        title="Semua santri"
+        subtitle="Dashboard santri per institusi. Data ini diinput oleh admin masing-masing."
+      />
 
       <div className="flex flex-wrap gap-2 mb-8">
         <button

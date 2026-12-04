@@ -1,39 +1,75 @@
 @import "tailwindcss";
+@import "./qais-shell.css";
 
 @theme {
   /* Palette — warm plaster + deep forest, grounded in pesantren aesthetic */
-  --color-cream-50: #FAF6EA;
-  --color-cream-100: #F3EEDF;
-  --color-cream-200: #EBE4CE;
-  --color-cream-300: #DED4B7;
+  /* Token lama diarahkan ke palet QAIS baru, supaya semua halaman yang
+     sudah ada ikut berubah tanpa diedit satu per satu. */
+  --color-cream-50: #fbf7ee;   /* kartu */
+  --color-cream-100: #f4eee1;  /* latar konten */
+  --color-cream-200: #ece3cf;
+  --color-cream-300: #e0d4b8;
 
-  --color-forest-500: #3A5A4A;
-  --color-forest-600: #2C4A3B;
-  --color-forest-700: #1E3830;
-  --color-forest-800: #152A24;
+  --color-forest-500: #2b6a52;
+  --color-forest-600: #12875c;
+  --color-forest-700: #0e4a38;
+  --color-forest-800: #0b2e23;
 
-  --color-copper-500: #B67A3F;
-  --color-copper-600: #9E692C;
+  --color-copper-500: #b98a2e;  /* emas aksen (non-teks / teks besar) */
+  --color-copper-600: #8a6418;  /* emas untuk teks kecil: kontras AA 4.6:1 */
 
-  --color-ink-900: #2A2820;
-  --color-ink-700: #4A473C;
-  --color-ink-500: #7A7264;
-  --color-ink-400: #9A947F;
+  --color-ink-900: #0b2e23;
+  --color-ink-700: #33463e;
+  --color-ink-500: #5b6b63;
+  --color-ink-400: #66756e;
 
-  --color-line: #D6CFB9;
-  --color-line-strong: #C4BDA8;
+  --color-line: #e4d9bf;
+  --color-line-strong: #cdbf9f;
 
-  --color-success-500: #618258;
+  --color-success-500: #2f7a58;
   --color-error-500: #A44339;
   --color-error-50: #F5E6E1;
 
   /* Typography */
   --font-display: var(--font-fraunces);
   --font-body: var(--font-inter);
+
+  /* ===== Token desain QAIS (shell, kartu, header) =====
+     Semua warna tampilan baru diambil dari sini. Jangan hardcode
+     di komponen; pakai var(--qa-...) atau kelas Tailwind turunannya
+     (bg-qa-card, text-qa-text, border-qa-border, dst). */
+  --color-qa-bg: #f4eee1;
+  --color-qa-card: #fbf7ee;
+  --color-qa-border: #e4d9bf;
+  --color-qa-divider: #cdbf9f;
+  --color-qa-text: #0b2e23;
+  --color-qa-muted: #5b6b63;
+  --color-qa-gold: #8a6418;        /* teks eyebrow (AA). Aksen dekoratif: --color-qa-gold-accent */
+  --color-qa-gold-accent: #b98a2e;
+  --color-qa-gold-light: #d9b866;
+  --color-qa-green: #12875c;
+  --color-qa-green-deep: #06402f;
+  --color-qa-green-line: #2bb77c;
+  --color-qa-glow: #3dff9e;
+  --color-qa-icon-bg: #e1efe6;
+  --color-qa-nav-text: #cfe6da;
+}
+
+:root {
+  --qa-sidebar-bg: linear-gradient(160deg, #0e4a38 0%, #08342a 55%, #052219 100%);
+  --qa-active-bg: linear-gradient(180deg, #12875c 0%, #06402f 100%);
+  --qa-active-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 16px rgba(0, 0, 0, 0.35),
+    0 0 18px rgba(46, 230, 140, 0.28);
+  --qa-card-hover-shadow: 0 10px 22px rgba(10, 60, 44, 0.14);
+  --qa-bounce: cubic-bezier(0.34, 1.45, 0.64, 1);
+  /* Ukuran item menu: dipakai untuk menghitung posisi pil (JANGAN ubah satu tanpa yang lain). */
+  --qa-item-h: 44px;
+  --qa-item-gap: 6px;
+  --qa-sub-h: 36px;
 }
 
 body {
-  background: var(--color-cream-100);
+  background: var(--color-qa-bg);
   color: var(--color-ink-900);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;

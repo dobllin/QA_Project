@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation'
 import { useIstilah } from '@/app/components/istilah-context'
 import { JENIS_DOKUMEN, JENIS_PENILAIAN, type JenisDokumen, type JenisPenilaian } from '@/lib/rapor/template'
 import { bukaRapor, bukaRaporKelas, tarikNilaiBanyak } from './actions'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Props = {
   institusiId: number
@@ -94,25 +95,23 @@ export default function RaporClient(p: Props) {
 
   return (
     <div>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-            Laporan hasil belajar
-          </div>
-          <h1 className="font-display text-5xl text-forest-800 leading-none">Rapor</h1>
-          <p className="mt-4 text-sm text-ink-500 max-w-lg leading-relaxed">
+      <PageHeader
+        eyebrow="Laporan hasil belajar"
+        title="Rapor"
+        subtitle={
+          <>
             Rapor dimulai kosong. Tekan &ldquo;Tarik dari Nilai Kajian&rdquo; untuk saran nilai, lalu periksa dan ubah
             manual sebelum finalisasi.
-          </p>
-        </div>
-        {p.isAdmin && (
-          <Link href={`/institusi/${p.institusiId}/rapor/pengaturan`} className={btnGaris}>
-            Pengaturan rapor
-          </Link>
-        )}
-      </div>
-
-      <div className="divider-double mb-6" />
+          </>
+        }
+        actions={
+          p.isAdmin ? (
+            <Link href={`/institusi/${p.institusiId}/rapor/pengaturan`} className={btnGaris}>
+              Pengaturan rapor
+            </Link>
+          ) : undefined
+        }
+      />
 
       {!p.periodeList.length ? (
         <div className="bg-cream-50 border border-line rounded-xl p-6 text-sm text-ink-700">

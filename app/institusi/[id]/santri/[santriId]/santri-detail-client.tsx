@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from 'react'
 import { useIstilah } from '@/app/components/istilah-context'
-import Link from 'next/link'
 import {
   createProgres,
   deleteProgres,
@@ -10,6 +9,7 @@ import {
   addPoinLog,
   deletePoinLog,
 } from './actions'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Santri = {
   id: string
@@ -244,20 +244,11 @@ export default function SantriDetailClient({
 
   return (
     <div>
-      <Link
-        href={`/institusi/${institusiId}/santri`}
-        className="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-900 mb-6"
+      <PageHeader
+        back={{ href: `/institusi/${institusiId}/santri`, label: `Kembali ke daftar ${istilah.murid}` }}
+        eyebrow={istilah.MURID}
+        title={santri.nama}
       >
-        ← Kembali ke daftar {istilah.murid}
-      </Link>
-
-      <div className="mb-8">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          {istilah.MURID}
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          {santri.nama}
-        </h1>
         {details.length > 0 && (
           <div className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-sm text-ink-500">
             {details.map((d, i) => (
@@ -268,9 +259,7 @@ export default function SantriDetailClient({
             ))}
           </div>
         )}
-      </div>
-
-      <div className="divider-double mb-8" />
+      </PageHeader>
 
       {(isPondok || isAdmin) && (
         <>

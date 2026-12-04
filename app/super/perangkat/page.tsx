@@ -8,26 +8,19 @@
 // ============================================================
 
 import PerangkatClient from './perangkat-client'
+import PageHeader from '@/app/components/shell/page-header'
 
 // Modul ajar panjang + retry bisa > 60 detik. 300 = batas maksimal Vercel Hobby.
 export const maxDuration = 300
 export default function PerangkatPage() {
   return (
     <div>
-      <div className="mb-8">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          Perangkat Ajar AI
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          Rakit perangkat ajar
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Susun modul ajar, bahan ajar, asesmen, media interaktif, dan infografis
-          dengan bantuan AI. Hasilnya bisa langsung diunduh.
-        </p>
-      </div>
-
-      <div className="divider-double mb-8" />
+      <PageHeader
+        eyebrow="Perangkat Ajar AI"
+        title="Rakit perangkat ajar"
+        subtitle={<>Susun modul ajar, bahan ajar, asesmen, media interaktif, dan infografis
+          dengan bantuan AI. Hasilnya bisa langsung diunduh.</>}
+      />
 
       <PerangkatClient />
     </div>

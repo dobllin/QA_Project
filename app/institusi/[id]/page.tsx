@@ -5,6 +5,28 @@ import AdminOverviewClient from './admin-overview-client'
 // Server component: istilah diambil langsung lewat getIstilah(),
 // bukan lewat hook useIstilah() (hook cuma jalan di client component).
 import { getIstilah } from '@/lib/istilah'
+import PageHeader from '@/app/components/shell/page-header'
+import { StatCard } from '@/app/components/shell/cards'
+import { RaporCepatInstitusi } from '@/app/components/shell/rapor-cepat'
+import { createAdminClient } from '@/utils/supabase/admin'
+import { CalendarCheck, ClipboardCheck, GraduationCap, Sparkles, TrendingUp } from 'lucide-react'
+
+/**
+ * Sudah ada periode rapor? Untuk kartu akses cepat rapor di home.
+ * null = tidak diketahui (mis. tabel rapor belum dibuat) → kartu tetap tampil.
+ */
+async function adaPeriodeRapor(institusiId: number): Promise<boolean | null> {
+  try {
+    const { count, error } = await createAdminClient()
+      .from('rapor_periode')
+      .select('id', { count: 'exact', head: true })
+      .eq('institusi_id', institusiId)
+    if (error) return null
+    return (count ?? 0) > 0
+  } catch {
+    return null
+  }
+}
 
 function todayStr(): string {
   return new Date().toISOString().split('T')[0]
@@ -191,6 +213,7 @@ async function AdminOverview({
       stats={stats}
       santriList={enrichedSantri}
       institusiId={institusiId}
+      adaPeriode={await adaPeriodeRapor(institusiId)}
     />
   )
 }
@@ -319,19 +342,11 @@ async function UstadzOverview({
 
   return (
     <div>
-      <div className="mb-10">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          {istilah.jenisLabel} · Beranda
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          {institusi.nama}
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Ringkasan {istilah.murid} dan aktivitas kamu di institusi ini.
-        </p>
-      </div>
-
-      <div className="divider-double mb-8" />
+      <PageHeader
+        eyebrow={<>{istilah.jenisLabel} · Beranda</>}
+        title={<>{institusi.nama}</>}
+        subtitle={<>Ringkasan {istilah.murid} dan aktivitas kamu di institusi ini.</>}
+      />
 
       {totalTugasHarian > 0 && (
         <div
@@ -356,40 +371,33 @@ async function UstadzOverview({
         </div>
       )}
 
+      <RaporCepatInstitusi institusiId={institusiId} isAdmin={false} adaPeriode={await adaPeriodeRapor(institusiId)} />
+
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-10">
-        <div className="bg-cream-50 border border-line rounded-xl p-5">
-          <div className="text-xs text-ink-500 mb-2">
-            {istilah.Murid} ampuan
-          </div>
-          <div className="font-display text-3xl text-forest-800">
-            {santriUnik}
-          </div>
-        </div>
-        <div className="bg-cream-50 border border-line rounded-xl p-5">
-          <div className="text-xs text-ink-500 mb-2">Setoran hari ini</div>
-          <div className={`font-display text-3xl ${tugasClass}`}>
-            {selesaiHariIni}
-            <span className="text-xl text-ink-500">/{totalTugasHarian}</span>
-          </div>
-        </div>
-        <div className="bg-cream-50 border border-line rounded-xl p-5">
-          <div className="text-xs text-ink-500 mb-2">Progres minggu ini</div>
-          <div className="font-display text-3xl text-forest-800">
-            {progresMingguIni ?? 0}
-          </div>
-        </div>
-        <div className="bg-cream-50 border border-line rounded-xl p-5">
-          <div className="text-xs text-ink-500 mb-2">Kehadiran</div>
-          <div className="font-display text-3xl text-forest-800">
-            {kehadiranPct !== null ? `${kehadiranPct}%` : '—'}
-          </div>
-        </div>
-        <div className="bg-cream-50 border border-line rounded-xl p-5">
-          <div className="text-xs text-ink-500 mb-2">Kelancaran</div>
-          <div className="font-display text-3xl text-forest-800">
-            {kelancaranPct !== null ? `${kelancaranPct}%` : '—'}
-          </div>
-        </div>
+        <StatCard label={`${istilah.Murid} ampuan`} value={santriUnik} icon={GraduationCap} urutan={1} />
+        <StatCard
+          label="Setoran hari ini"
+          icon={ClipboardCheck}
+          value={<span className={tugasClass}>{selesaiHariIni}</span>}
+          suffix={`/${totalTugasHarian}`}
+          progress={totalTugasHarian > 0 ? (selesaiHariIni / totalTugasHarian) * 100 : null}
+          urutan={2}
+        />
+        <StatCard label="Progres minggu ini" value={progresMingguIni ?? 0} icon={TrendingUp} urutan={3} />
+        <StatCard
+          label="Kehadiran"
+          icon={CalendarCheck}
+          value={kehadiranPct !== null ? `${kehadiranPct}%` : '—'}
+          progress={kehadiranPct}
+          urutan={4}
+        />
+        <StatCard
+          label="Kelancaran"
+          icon={Sparkles}
+          value={kelancaranPct !== null ? `${kelancaranPct}%` : '—'}
+          progress={kelancaranPct}
+          urutan={5}
+        />
       </div>
 
       <div>

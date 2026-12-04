@@ -14,6 +14,7 @@ import {
   updateKategoriFields,
   type CustomField,
 } from './actions'
+import PageHeader from '@/app/components/shell/page-header'
 
 type AssignmentItem = {
   assignmentId: string
@@ -94,20 +95,12 @@ export default function KategoriClient({
 
   return (
     <div>
-      <div className="mb-8">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          {jenisLabel[institusi.jenis] ?? 'Kelola'}
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          Kategori
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Kategori pembelajaran di {institusi.nama}. Kelola pengampu dan{' '}
-          {istilah.murid} per kategori dari sini.
-        </p>
-      </div>
-
-      <div className="divider-double mb-6" />
+      <PageHeader
+        eyebrow={<>{jenisLabel[institusi.jenis] ?? 'Kelola'}</>}
+        title="Kategori"
+        subtitle={<>Kategori pembelajaran di {institusi.nama}. Kelola pengampu dan{' '}
+          {istilah.murid} per kategori dari sini.</>}
+      />
 
       <div className="flex flex-wrap gap-2 mb-8 border-b border-line">
         <button

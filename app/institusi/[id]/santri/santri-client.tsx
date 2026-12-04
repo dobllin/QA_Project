@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useIstilah } from '@/app/components/istilah-context'
 import Link from 'next/link'
 import { createSantri } from './actions'
+import PageHeader from '@/app/components/shell/page-header'
 
 type Santri = {
   id: string
@@ -80,29 +81,21 @@ export default function SantriClient({
 
   return (
     <div>
-      <div className="mb-10 flex items-start justify-between gap-6">
-        <div>
-          <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-            {istilah.jenisLabel}
-          </div>
-          <h1 className="font-display text-5xl text-forest-800 leading-none">
-            {isAdmin ? `Semua ${istilah.murid}` : `${istilah.Murid} saya`}
-          </h1>
-          <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-            Data {istilah.murid} di {institusi.nama}. Klik nama untuk lihat detail dan input setoran.
-          </p>
-        </div>
-        {isAdmin && (
+      <PageHeader
+        eyebrow={<>{istilah.jenisLabel}</>}
+        title={<>{isAdmin ? `Semua ${istilah.murid}` : `${istilah.Murid} saya`}</>}
+        subtitle={<>Data {istilah.murid} di {institusi.nama}. Klik nama untuk lihat detail dan input setoran.</>}
+        actions={<>
+{isAdmin && (
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="shrink-0 bg-forest-700 hover:bg-forest-800 text-cream-50 text-sm font-medium px-5 py-2.5 rounded-lg transition"
+            className="bg-forest-700 hover:bg-forest-800 text-cream-50 text-sm font-medium px-5 py-2.5 rounded-lg transition"
           >
             {showForm ? 'Batal' : `Tambah ${istilah.murid}`}
           </button>
         )}
-      </div>
-
-      <div className="divider-double mb-8" />
+        </>}
+      />
 
       <div
         className={`grid grid-cols-2 ${

@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { useIstilah } from '@/app/components/istilah-context'
 import Image from 'next/image'
+import PageHeader from '@/app/components/shell/page-header'
 
 type ProgresMingguan = {
   id: string
@@ -175,19 +176,17 @@ export default function LaporanMingguanClient({
     <div>
       {/* HEADER + PICKER */}
       <div className="mb-8">
-        <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          Laporan Mingguan
-        </div>
-        <h1 className="font-display text-5xl text-forest-800 leading-none">
-          Mingguan
-        </h1>
-        <p className="mt-4 text-sm text-ink-500 max-w-lg leading-relaxed">
-          Rekap tahsin &amp; tahfiz seminggu. Satu dokumen per halaqoh — berisi
-          semua {istilah.murid} yang diampu ustadz tersebut, sekali download.{' '}
-          {istilah.Murid} yang belum ada setorannya ditandai.
-        </p>
-
-        <div className="divider-double mb-6 mt-6" />
+        <PageHeader
+          eyebrow="Laporan Mingguan"
+          title="Mingguan"
+          subtitle={
+            <>
+              Rekap tahsin &amp; tahfiz seminggu. Satu dokumen per halaqoh — berisi
+              semua {istilah.murid} yang diampu ustadz tersebut, sekali download.{' '}
+              {istilah.Murid} yang belum ada setorannya ditandai.
+            </>
+          }
+        />
 
         <div className="grid sm:grid-cols-[220px_1fr] gap-3 items-end bg-cream-50 border border-line rounded-xl p-5">
           <div>
