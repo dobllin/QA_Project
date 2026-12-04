@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import Link from 'next/link'
 
 type Institusi = { id: number; nama: string; jenis: string }
@@ -25,12 +26,6 @@ const jenisLabel: Record<string, string> = {
   kesalahan_parah: 'Kesalahan parah',
 }
 
-const jenisLabelInstitusi: Record<string, string> = {
-  RA: 'Raudhatul Athfal',
-  TPQ: 'Taman Pendidikan Quran',
-  PONPES: 'Pondok Pesantren',
-}
-
 const formatTanggal = (iso: string) => {
   const d = new Date(iso)
   return d.toLocaleDateString('id-ID', {
@@ -49,6 +44,7 @@ export default function RecapClient({
   logs: Log[]
   isAdmin: boolean
 }) {
+  const istilah = useIstilah()
   const [filterJenis, setFilterJenis] = useState<string | null>(null)
 
   const filtered = filterJenis
@@ -88,15 +84,15 @@ export default function RecapClient({
     <div>
       <div className="mb-10">
         <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          {jenisLabelInstitusi[institusi.jenis] ?? institusi.jenis} · Recap
+          {istilah.jenisLabel} · Recap
         </div>
         <h1 className="font-display text-5xl text-forest-800 leading-none">
-          Recap poin santri
+          Recap poin {istilah.murid}
         </h1>
         <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
           {isAdmin
-            ? 'Riwayat perubahan poin santri di institusi ini beserta keterangannya.'
-            : 'Riwayat perubahan poin yang kamu input untuk santri ampuanmu.'}
+            ? `Riwayat perubahan poin ${istilah.murid} di institusi ini beserta keterangannya.`
+            : `Riwayat perubahan poin yang kamu input untuk ${istilah.murid} ampuanmu.`}
         </p>
       </div>
 
@@ -137,7 +133,7 @@ export default function RecapClient({
       {topSantri.length > 0 && (
         <div className="mb-8">
           <h2 className="font-display text-xl text-forest-800 mb-3">
-            Santri paling banyak dicatat
+            {istilah.Murid} paling banyak dicatat
           </h2>
           <div className="grid gap-2">
             {topSantri.map((s, i) => (

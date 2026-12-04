@@ -5,6 +5,7 @@
 // ============================================================
 
 import { useState, useTransition, useMemo } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import { useRouter } from 'next/navigation'
 import {
   setKehadiran,
@@ -90,6 +91,7 @@ export default function KehadiranClient({
   currentTanggal: string
   santriList: Santri[]
 }) {
+  const istilah = useIstilah()
   const router = useRouter()
   const [search, setSearch] = useState('')
 
@@ -132,8 +134,8 @@ export default function KehadiranClient({
           Kehadiran
         </h1>
         <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Catat kehadiran santri per hari. Klik status untuk set/ganti,
-          klik yang aktif lagi buat batalin.
+          Catat kehadiran {istilah.murid} per hari. Klik status untuk
+          set/ganti, klik yang aktif lagi buat batalin.
         </p>
       </div>
 
@@ -180,7 +182,7 @@ export default function KehadiranClient({
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Cari santri berdasarkan nama, kelas, atau halaqoh..."
+          placeholder={`Cari ${istilah.murid} berdasarkan nama, kelas, atau halaqoh...`}
           className="w-full px-3 py-2 bg-cream-50 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
         />
       </div>
@@ -190,8 +192,8 @@ export default function KehadiranClient({
         <div className="bg-cream-50 border border-line rounded-xl p-8 text-center">
           <p className="text-sm text-ink-500">
             {santriList.length === 0
-              ? 'Belum ada santri di institusi ini.'
-              : 'Gak ada santri yg cocok pencarian.'}
+              ? `Belum ada ${istilah.murid} di institusi ini.`
+              : `Gak ada ${istilah.murid} yg cocok pencarian.`}
           </p>
         </div>
       ) : (
@@ -246,6 +248,7 @@ function BulkHadirButton({
   tanggal: string
   santriList: Santri[]
 }) {
+  const istilah = useIstilah()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -259,7 +262,7 @@ function BulkHadirButton({
         onClick={() => {
           if (
             !confirm(
-              `Tandai ${belumDiabsen.length} santri yg belum diabsen sebagai Hadir?`
+              `Tandai ${belumDiabsen.length} ${istilah.murid} yg belum diabsen sebagai Hadir?`
             )
           )
             return

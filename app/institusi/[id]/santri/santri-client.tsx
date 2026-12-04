@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import Link from 'next/link'
 import { createSantri } from './actions'
 
@@ -37,12 +38,6 @@ type Institusi = {
   jenis: string
 }
 
-const jenisLabel: Record<string, string> = {
-  RA: 'Raudhatul Athfal',
-  TPQ: 'Taman Pendidikan Quran',
-  PONPES: 'Pondok Pesantren',
-}
-
 export default function SantriClient({
   santri,
   stats,
@@ -58,6 +53,7 @@ export default function SantriClient({
   isAdmin: boolean
   ustadzList: Ustadz[]
 }) {
+  const istilah = useIstilah()
   const [showForm, setShowForm] = useState(false)
   const [cari, setCari] = useState('')
   const isPondok = institusi.jenis === 'PONPES'
@@ -87,13 +83,13 @@ export default function SantriClient({
       <div className="mb-10 flex items-start justify-between gap-6">
         <div>
           <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-            {jenisLabel[institusi.jenis] ?? 'Kelola'}
+            {istilah.jenisLabel}
           </div>
           <h1 className="font-display text-5xl text-forest-800 leading-none">
-            {isAdmin ? 'Semua santri' : 'Santri saya'}
+            {isAdmin ? `Semua ${istilah.murid}` : `${istilah.Murid} saya`}
           </h1>
           <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-            Data santri di {institusi.nama}. Klik nama untuk lihat detail dan input setoran.
+            Data {istilah.murid} di {institusi.nama}. Klik nama untuk lihat detail dan input setoran.
           </p>
         </div>
         {isAdmin && (
@@ -101,7 +97,7 @@ export default function SantriClient({
             onClick={() => setShowForm((v) => !v)}
             className="shrink-0 bg-forest-700 hover:bg-forest-800 text-cream-50 text-sm font-medium px-5 py-2.5 rounded-lg transition"
           >
-            {showForm ? 'Batal' : 'Tambah santri'}
+            {showForm ? 'Batal' : `Tambah ${istilah.murid}`}
           </button>
         )}
       </div>
@@ -115,7 +111,7 @@ export default function SantriClient({
       >
         <div className="bg-cream-50 border border-line rounded-xl p-4">
           <div className="text-[10px] text-ink-500 mb-1 uppercase tracking-wider">
-            Santri
+            {istilah.Murid}
           </div>
           <div className="font-display text-2xl text-forest-800">
             {stats.santriCount}
@@ -168,7 +164,7 @@ export default function SantriClient({
       <div>
         <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
           <div className="text-[10px] font-medium uppercase tracking-widest text-ink-500">
-            Daftar santri
+            Daftar {istilah.murid}
             {q && (
               <span className="text-copper-600">
                 {' '}· {santriTersaring.length} hasil
@@ -183,7 +179,7 @@ export default function SantriClient({
             type="text"
             value={cari}
             onChange={(e) => setCari(e.target.value)}
-            placeholder="Cari nama, kelas, atau halaqoh santri..."
+            placeholder={`Cari nama, kelas, atau halaqoh ${istilah.murid}...`}
             className="w-full px-3 py-2.5 mb-3 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700 focus:bg-cream-50 transition"
           />
         )}
@@ -192,14 +188,14 @@ export default function SantriClient({
           <div className="bg-cream-50 border border-line rounded-lg p-6 text-center">
             <p className="text-sm text-ink-500">
               {isAdmin
-                ? 'Belum ada santri. Klik "Tambah santri" untuk memulai.'
-                : 'Belum ada santri terdaftar di institusi ini.'}
+                ? `Belum ada ${istilah.murid}. Klik "Tambah ${istilah.murid}" untuk memulai.`
+                : `Belum ada ${istilah.murid} terdaftar di institusi ini.`}
             </p>
           </div>
         ) : santriTersaring.length === 0 ? (
           <div className="bg-cream-50 border border-line rounded-lg p-6 text-center">
             <p className="text-sm text-ink-500">
-              Tidak ada santri yang cocok dengan{' '}
+              Tidak ada {istilah.murid} yang cocok dengan{' '}
               <span className="font-medium">&ldquo;{cari}&rdquo;</span>.
             </p>
           </div>
@@ -261,6 +257,7 @@ function SantriForm({
   ustadzList: Ustadz[]
   onDone: () => void
 }) {
+  const istilah = useIstilah()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
@@ -270,7 +267,7 @@ function SantriForm({
         Baru
       </div>
       <h2 className="font-display text-2xl text-forest-800 mb-5">
-        Tambah santri
+        Tambah {istilah.murid}
       </h2>
 
       <form
@@ -363,7 +360,7 @@ function SantriForm({
             disabled={isPending}
             className="bg-forest-700 hover:bg-forest-800 disabled:opacity-50 text-cream-50 text-sm font-medium px-5 py-2 rounded-lg transition"
           >
-            {isPending ? 'Menyimpan...' : 'Simpan santri'}
+            {isPending ? 'Menyimpan...' : `Simpan ${istilah.murid}`}
           </button>
         </div>
       </form>

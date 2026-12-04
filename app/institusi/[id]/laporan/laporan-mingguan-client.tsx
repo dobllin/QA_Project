@@ -10,6 +10,7 @@
 
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import Image from 'next/image'
 
 type ProgresMingguan = {
@@ -49,13 +50,10 @@ type Institusi = {
   jenis: string
 }
 
-const kualitasLabel: Record<string, string> = {
+const kualitasBase: Record<string, string> = {
   lancar: 'Lancar',
   cukup: 'Cukup',
   ulang: 'Perlu diulang',
-  kurang: 'Kurang',
-  sedang: 'Sedang',
-  sangat_bagus: 'Sangat bagus',
 }
 
 const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
@@ -117,6 +115,8 @@ export default function LaporanMingguanClient({
   totalBelumDiisi: number
   adaKategoriMingguan: boolean
 }) {
+  const istilah = useIstilah()
+  const kualitasLabel = { ...kualitasBase, ...istilah.nilaiLabel }
   const router = useRouter()
   const refs = useRef<Map<string, HTMLDivElement>>(new Map())
   const [sedangUnduh, setSedangUnduh] = useState<string | null>(null)
@@ -183,8 +183,8 @@ export default function LaporanMingguanClient({
         </h1>
         <p className="mt-4 text-sm text-ink-500 max-w-lg leading-relaxed">
           Rekap tahsin &amp; tahfiz seminggu. Satu dokumen per halaqoh — berisi
-          semua santri yang diampu ustadz tersebut, sekali download. Santri yang
-          belum ada setorannya ditandai.
+          semua {istilah.murid} yang diampu ustadz tersebut, sekali download.{' '}
+          {istilah.Murid} yang belum ada setorannya ditandai.
         </p>
 
         <div className="divider-double mb-6 mt-6" />
@@ -204,7 +204,7 @@ export default function LaporanMingguanClient({
           <div className="text-xs text-ink-500 sm:text-right">
             {formatTanggal(periodeStart)} — {formatTanggal(periodeEnd)}
             <div className="mt-0.5 text-ink-400">
-              {ustadzGroups.length} halaqoh · {totalBaris} santri
+              {ustadzGroups.length} halaqoh · {totalBaris} {istilah.murid}
             </div>
           </div>
         </div>
@@ -249,8 +249,8 @@ export default function LaporanMingguanClient({
       ) : ustadzGroups.length === 0 ? (
         <div className="bg-cream-50 border border-line rounded-xl p-8 text-center">
           <p className="text-sm text-ink-500">
-            Belum ada penugasan santri di kategori tahsin/tahfiz. Tugaskan dulu
-            pengampu dan santrinya di menu Kategori.
+            Belum ada penugasan {istilah.murid} di kategori tahsin/tahfiz.
+            Tugaskan dulu pengampu dan {istilah.murid}nya di menu Kategori.
           </p>
         </div>
       ) : (
@@ -271,7 +271,7 @@ export default function LaporanMingguanClient({
                       {g.ustadzNama}
                     </div>
                     <div className="text-xs text-ink-500 mt-0.5">
-                      {ringkas.total} santri
+                      {ringkas.total} {istilah.murid}
                       {ringkas.belum > 0 ? (
                         <span className="text-error-500">
                           {' '}
@@ -471,7 +471,7 @@ export default function LaporanMingguanClient({
                           {ringkas.total}
                         </div>
                         <div style={{ fontSize: "9px", letterSpacing: "0.14em", textTransform: "uppercase", color: "#4A473C", marginTop: "4px" }}>
-                          Santri
+                          {istilah.Murid}
                         </div>
                       </div>
                       <div style={{ textAlign: "center", padding: "12px 6px", borderLeft: "1px solid #E4DCC8" }}>
@@ -523,7 +523,7 @@ export default function LaporanMingguanClient({
                         <thead>
                           <tr>
                             <th style={{ width: "34px" }}>No</th>
-                            <th style={{ width: "150px" }}>Santri</th>
+                            <th style={{ width: "150px" }}>{istilah.Murid}</th>
                             <th>Setoran Minggu Ini</th>
                             <th style={{ width: "48px" }}>Sesi</th>
                           </tr>

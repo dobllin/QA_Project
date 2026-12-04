@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 // ============================================================
 
 import { useState, useTransition, useMemo } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import { createTarget, updateTargetStatus, deleteTarget } from './actions'
 
 type Ustadz = {
@@ -210,6 +211,7 @@ function TargetForm({
   santriList: SantriRef[]
   onDone: () => void
 }) {
+  const istilah = useIstilah()
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
@@ -284,14 +286,14 @@ function TargetForm({
         </div>
         <div className="sm:col-span-2">
           <label className="block text-xs font-medium text-ink-700 mb-1.5">
-            Santri
+            {istilah.Murid}
           </label>
           <select
             name="santri_id"
             required
             className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
           >
-            <option value="">— Pilih santri —</option>
+            <option value="">— Pilih {istilah.murid} —</option>
             {santriList.map((sn) => (
               <option key={sn.id} value={sn.id}>
                 {sn.nama}

@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import Link from 'next/link'
 import SetoranClient from './setoran-client'
+import { getIstilah } from '@/lib/istilah'
 
 type ProgresType = 'tahfiz' | 'kitab' | 'iqro' | 'other'
 
@@ -43,6 +44,15 @@ export default async function KategoriSetoranPage({
     .select('is_super_admin')
     .eq('id', user.id)
     .single()
+
+  // Jenis institusi dipakai buat nentuin sebutan anak didik
+  // (santri / murid) di teks halaman ini.
+  const { data: institusiRow } = await supabase
+    .from('institusi')
+    .select('jenis')
+    .eq('id', institusiId)
+    .single()
+  const istilah = getIstilah(institusiRow?.jenis)
 
   let isAdmin = profile?.is_super_admin ?? false
   if (!isAdmin) {
@@ -187,8 +197,8 @@ export default async function KategoriSetoranPage({
       {santri.length === 0 ? (
         <div className="bg-cream-50 border border-line rounded-xl p-8 text-center">
           <p className="text-sm text-ink-500">
-            Belum ada santri yang ditugaskan ke kamu di kategori ini. Hubungi
-            admin institusi.
+            Belum ada {istilah.murid} yang ditugaskan ke kamu di kategori ini.
+            Hubungi admin institusi.
           </p>
         </div>
       ) : (

@@ -7,6 +7,7 @@
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useRef, useState } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import Image from 'next/image'
 
 type CustomField = {
@@ -94,13 +95,10 @@ type Institusi = {
   jenis: string
 }
 
-const kualitasLabel: Record<string, string> = {
+const kualitasBase: Record<string, string> = {
   lancar: 'Lancar',
   cukup: 'Cukup',
   ulang: 'Perlu diulang',
-  kurang: 'Kurang',
-  sedang: 'Sedang',
-  sangat_bagus: 'Sangat bagus',
 }
 
 const jenisSetoranLabel: Record<string, string> = {
@@ -158,6 +156,8 @@ export default function LaporanClient({
   periodEnd: string
   santriData: SantriData | null
 }) {
+  const istilah = useIstilah()
+  const kualitasLabel = { ...kualitasBase, ...istilah.nilaiLabel }
   const router = useRouter()
   const printRef = useRef<HTMLDivElement>(null)
   const [isDownloading, setIsDownloading] = useState(false)
@@ -219,8 +219,8 @@ export default function LaporanClient({
               Laporan
             </h1>
             <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-              Cetak rapor bulanan santri buat wali murid. Pilih santri dan
-              bulan, lalu download PDF.
+              Cetak rapor bulanan {istilah.murid} buat wali murid. Pilih{' '}
+              {istilah.murid} dan bulan, lalu download PDF.
             </p>
           </div>
           <Link
@@ -236,14 +236,14 @@ export default function LaporanClient({
         <div className="grid sm:grid-cols-[1fr_220px_auto] gap-3 items-end bg-cream-50 border border-line rounded-xl p-5">
           <div>
             <label className="block text-xs font-medium text-ink-700 mb-1.5">
-              Santri
+              {istilah.Murid}
             </label>
             <select
               value={currentSantriId ?? ''}
               onChange={(e) => updateQuery(e.target.value, currentBulan)}
               className="w-full px-3 py-2 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
             >
-              <option value="">— Pilih santri —</option>
+              <option value="">— Pilih {istilah.murid} —</option>
               {santriList.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nama}
@@ -279,7 +279,7 @@ export default function LaporanClient({
       {!santriData ? (
         <div className="bg-cream-50 border border-line rounded-xl p-8 text-center">
           <p className="text-sm text-ink-500">
-            Pilih santri di atas buat lihat laporan.
+            Pilih {istilah.murid} di atas buat lihat laporan.
           </p>
         </div>
       ) : (
@@ -396,7 +396,7 @@ export default function LaporanClient({
                   textTransform: "uppercase",
                 }}
               >
-                Laporan Perkembangan Santri
+                Laporan Perkembangan {istilah.Murid}
               </div>
               <div
                 style={{
@@ -424,7 +424,7 @@ export default function LaporanClient({
           >
             {/* Data santri */}
             <div>
-              <SectionLabel>Identitas Santri</SectionLabel>
+              <SectionLabel>Identitas {istilah.Murid}</SectionLabel>
               <table style={{ width: "100%", fontSize: "12.5px", marginTop: "8px" }}>
                 <tbody>
                   <DataRow label="Nama" value={santriData.santri.nama} bold />

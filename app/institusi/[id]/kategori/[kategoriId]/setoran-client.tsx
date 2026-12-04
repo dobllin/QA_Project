@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { createProgres } from '../../santri/[santriId]/actions'
+import { useIstilah } from '@/app/components/istilah-context'
 
 type ProgresType = 'tahfiz' | 'kitab' | 'iqro' | 'other'
 
@@ -17,12 +18,6 @@ const jenisSetoranOptions = [
   { value: 'hafalan_baru', label: 'Hafalan baru' },
   { value: 'setoran', label: 'Setoran' },
   { value: 'murojaah', label: 'Murojaah' },
-]
-
-const nilaiOptions = [
-  { value: 'kurang', label: 'Kurang' },
-  { value: 'sedang', label: 'Sedang' },
-  { value: 'sangat_bagus', label: 'Sangat bagus' },
 ]
 
 const selectClass =
@@ -110,6 +105,8 @@ function SetoranForm({
   sudahAda: boolean
   onDone: () => void
 }) {
+  const istilah = useIstilah()
+  const { nilaiOptions } = istilah
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -136,9 +133,9 @@ function SetoranForm({
     >
       {sudahAda && (
         <div className="p-3 bg-copper-500/10 border border-copper-500/30 rounded-lg text-xs text-ink-700 leading-relaxed">
-          Santri ini sudah punya setoran hari ini. Aturannya 1× sehari, jadi
-          kirim ulang bakal ditolak. Buka halaman detail santri kalau mau
-          mengubah entri yang sudah ada.
+          {istilah.Murid} ini sudah punya setoran hari ini. Aturannya 1×
+          sehari, jadi kirim ulang bakal ditolak. Buka halaman detail{' '}
+          {istilah.murid} kalau mau mengubah entri yang sudah ada.
         </div>
       )}
 

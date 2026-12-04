@@ -2,11 +2,9 @@ import { createClient } from '@/utils/supabase/server'
 import Link from 'next/link'
 import AdminOverviewClient from './admin-overview-client'
 
-const jenisLabel: Record<string, string> = {
-  RA: 'Raudhatul Athfal',
-  TPQ: 'Taman Pendidikan Quran',
-  PONPES: 'Pondok Pesantren',
-}
+// Server component: istilah diambil langsung lewat getIstilah(),
+// bukan lewat hook useIstilah() (hook cuma jalan di client component).
+import { getIstilah } from '@/lib/istilah'
 
 function todayStr(): string {
   return new Date().toISOString().split('T')[0]
@@ -80,6 +78,7 @@ async function AdminOverview({
   institusiId: number
   institusi: { nama: string; jenis: string }
 }) {
+  const istilah = getIstilah(institusi.jenis)
   const supabase = await createClient()
   const weekStart = getWeekStart()
 
@@ -170,7 +169,7 @@ async function AdminOverview({
   }))
 
   const stats = [
-    { label: 'Santri terdaftar', value: santriCount ?? 0, suffix: '' },
+    { label: `${istilah.Murid} terdaftar`, value: santriCount ?? 0, suffix: '' },
     { label: 'Kategori aktif', value: kategoriCount ?? 0, suffix: '' },
     { label: 'Pengajar', value: pengajarCount ?? 0, suffix: '' },
     { label: 'Progres minggu ini', value: progresMingguIni ?? 0, suffix: '' },
@@ -205,6 +204,7 @@ async function UstadzOverview({
   institusi: { nama: string; jenis: string }
   userId: string
 }) {
+  const istilah = getIstilah(institusi.jenis)
   const supabase = await createClient()
   const weekStart = getWeekStart()
   const hariIni = todayStr()
@@ -321,13 +321,13 @@ async function UstadzOverview({
     <div>
       <div className="mb-10">
         <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          {jenisLabel[institusi.jenis] ?? institusi.jenis} · Beranda
+          {istilah.jenisLabel} · Beranda
         </div>
         <h1 className="font-display text-5xl text-forest-800 leading-none">
           {institusi.nama}
         </h1>
         <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Ringkasan santri dan aktivitas kamu di institusi ini.
+          Ringkasan {istilah.murid} dan aktivitas kamu di institusi ini.
         </p>
       </div>
 
@@ -348,8 +348,9 @@ async function UstadzOverview({
           </div>
           {belumHariIni > 0 && (
             <p className="mt-1 text-xs text-ink-500 leading-relaxed">
-              Tiap santri wajib diisi 1× sehari di setiap kategori yang kamu
-              ampu. Klik nama santri di bawah untuk langsung buka formnya.
+              Tiap {istilah.murid} wajib diisi 1× sehari di setiap kategori
+              yang kamu ampu. Klik nama {istilah.murid} di bawah untuk langsung
+              buka formnya.
             </p>
           )}
         </div>
@@ -357,7 +358,9 @@ async function UstadzOverview({
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-10">
         <div className="bg-cream-50 border border-line rounded-xl p-5">
-          <div className="text-xs text-ink-500 mb-2">Santri ampuan</div>
+          <div className="text-xs text-ink-500 mb-2">
+            {istilah.Murid} ampuan
+          </div>
           <div className="font-display text-3xl text-forest-800">
             {santriUnik}
           </div>
@@ -405,8 +408,8 @@ async function UstadzOverview({
         {kategoriList.length === 0 ? (
           <div className="bg-cream-50 border border-line rounded-xl p-8 text-center">
             <p className="text-sm text-ink-500">
-              Belum ada santri yang ditugaskan ke kamu di institusi ini. Hubungi
-              admin institusi.
+              Belum ada {istilah.murid} yang ditugaskan ke kamu di institusi
+              ini. Hubungi admin institusi.
             </p>
           </div>
         ) : (
@@ -437,7 +440,7 @@ async function UstadzOverview({
                 </div>
                 <div className="pt-3 border-t border-line/60">
                   <div className="text-[10px] uppercase tracking-widest text-ink-500 mb-2">
-                    Santri · klik untuk input setoran
+                    {istilah.Murid} · klik untuk input setoran
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {k.santri.map((s) => (

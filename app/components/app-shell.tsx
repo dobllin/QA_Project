@@ -18,16 +18,22 @@
 import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import Image from 'next/image'
+import { IstilahProvider } from './istilah-context'
+import { ISTILAH_UMUM, type Istilah } from '@/lib/istilah'
 
 export default function AppShell({
   sidebar,
   brand,
   children,
   logoPosition = 'top',
+  istilah = ISTILAH_UMUM,
 }: {
   sidebar: React.ReactNode
   brand: React.ReactNode
   children: React.ReactNode
+  // Istilah + logo yang dipakai institusi ini. Dikirim dari layout
+  // institusi; layout super admin biarkan default (istilah umum).
+  istilah?: Istilah
   // Posisi logo pojok kanan.
   //  'top'    : sejajar header (default, dipakai halaman institusi)
   //  'bottom' : agak turun ke bawah, dipakai halaman yang tombolnya di kanan
@@ -53,6 +59,7 @@ export default function AppShell({
   }, [open])
 
   return (
+    <IstilahProvider value={istilah}>
     <div className="min-h-screen lg:flex">
       {/* Header mobile: hanya tampil di bawah lg */}
       <header className="lg:hidden sticky top-0 z-30 flex items-center gap-3 border-b border-line bg-cream-50/95 backdrop-blur px-4 py-3">
@@ -134,8 +141,8 @@ export default function AppShell({
             ].join(' ')}
           >
             <Image
-              src="/logo-qa.jpg"
-              alt="Logo Pondok Pesantren Tahfiz Qurrota A'yun"
+              src={istilah.logo}
+              alt={istilah.logoAlt}
               width={80}
               height={80}
               priority
@@ -147,5 +154,6 @@ export default function AppShell({
         </div>
       </main>
     </div>
+    </IstilahProvider>
   )
 }

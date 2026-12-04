@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { getIstilahInstitusi } from '@/lib/istilah-server'
 
 type CustomField = {
   key: string
@@ -214,7 +215,7 @@ export async function createProgres(
     if (error.code === '23505') {
       return {
         error:
-          'Setoran santri ini di kategori ini untuk tanggal tersebut sudah ada. Edit entri yang sudah ada, jangan input dua kali.',
+          `Setoran ${(await getIstilahInstitusi(institusiId)).murid} ini di kategori ini untuk tanggal tersebut sudah ada. Edit entri yang sudah ada, jangan input dua kali.`,
       }
     }
     return { error: error.message }
@@ -320,7 +321,7 @@ export async function updateProgres(
     if (error.code === '23505') {
       return {
         error:
-          'Sudah ada setoran lain untuk santri & kategori ini di tanggal tersebut.',
+          `Sudah ada setoran lain untuk ${(await getIstilahInstitusi(institusiId)).murid} & kategori ini di tanggal tersebut.`,
       }
     }
     return { error: error.message }

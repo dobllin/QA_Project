@@ -7,6 +7,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { getIstilahInstitusi } from '@/lib/istilah-server'
 
 export type StatusKehadiran = 'hadir' | 'izin' | 'sakit' | 'alpha'
 
@@ -62,7 +63,8 @@ export async function setKehadiran(
     .single()
 
   if (!santri || santri.institusi_id !== institusiId) {
-    return { error: 'Santri tidak valid' }
+    const { Murid } = await getIstilahInstitusi(institusiId)
+    return { error: `${Murid} tidak valid` }
   }
 
   // Upsert — kalo udah ada di tanggal itu, update; kalo belum, insert
@@ -117,7 +119,8 @@ export async function bulkSetHadir(
   const userId = await assertInstitusiAdmin(institusiId)
 
   if (!Array.isArray(santriIds) || santriIds.length === 0) {
-    return { error: 'Tidak ada santri dipilih' }
+    const { murid } = await getIstilahInstitusi(institusiId)
+    return { error: `Tidak ada ${murid} dipilih` }
   }
 
   const admin = createAdminClient()

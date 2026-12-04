@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import Link from 'next/link'
 import {
   createProgres,
@@ -121,25 +122,19 @@ const formatTanggal = (iso: string) => {
   })
 }
 
-const nilaiOptions = [
-  { value: 'kurang', label: 'Kurang' },
-  { value: 'sedang', label: 'Sedang' },
-  { value: 'sangat_bagus', label: 'Sangat bagus' },
-]
-
 const jenisSetoranOptions = [
   { value: 'hafalan_baru', label: 'Hafalan baru' },
   { value: 'setoran', label: 'Setoran' },
   { value: 'murojaah', label: 'Murojaah' },
 ]
 
-const kualitasLabel: Record<string, string> = {
+// Label kualitas yang TIDAK berubah antar jenis institusi.
+// Tiga nilai setoran (kurang/sedang/sangat_bagus) ditimpa dari
+// istilah.nilaiLabel supaya RA dapat istilah PAUD.
+const kualitasBase: Record<string, string> = {
   lancar: 'Lancar',
   cukup: 'Cukup',
   ulang: 'Perlu diulang',
-  kurang: 'Kurang',
-  sedang: 'Sedang',
-  sangat_bagus: 'Sangat bagus',
 }
 
 const jenisSetoranLabel: Record<string, string> = {
@@ -185,6 +180,8 @@ export default function SantriDetailClient({
   // dikirim dari page.tsx lewat ?kategori=<id> di URL (link checklist Ringkasan)
   initialKategoriId?: number | null
 }) {
+  const istilah = useIstilah()
+
   // Kalau ?kategori=<id> valid dan memang kategori yang diampu, buka tab itu.
   // Kalau tidak, jatuh ke kategori pertama seperti sebelumnya.
   const initialValid =
@@ -251,12 +248,12 @@ export default function SantriDetailClient({
         href={`/institusi/${institusiId}/santri`}
         className="inline-flex items-center gap-1 text-xs text-ink-500 hover:text-ink-900 mb-6"
       >
-        ← Kembali ke daftar santri
+        ← Kembali ke daftar {istilah.murid}
       </Link>
 
       <div className="mb-8">
         <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-2">
-          Santri
+          {istilah.MURID}
         </div>
         <h1 className="font-display text-5xl text-forest-800 leading-none">
           {santri.nama}
@@ -290,7 +287,7 @@ export default function SantriDetailClient({
       {kategoriList.length === 0 ? (
         <div className="bg-cream-50 border border-line rounded-xl p-8 text-center">
           <p className="text-sm text-ink-500">
-            Kamu belum mengampu santri ini di kategori manapun.
+            Kamu belum mengampu {istilah.murid} ini di kategori manapun.
           </p>
         </div>
       ) : (
@@ -448,6 +445,7 @@ function PoinSection({
   poinLog: PoinLogEntry[]
   institusiId: number
 }) {
+  const istilah = useIstilah()
   const [isPending, startTransition] = useTransition()
   const [keterangan, setKeterangan] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -483,7 +481,9 @@ function PoinSection({
   return (
     <div>
       <div className="flex items-baseline justify-between gap-4 mb-4">
-        <h2 className="font-display text-2xl text-forest-800">Poin santri</h2>
+        <h2 className="font-display text-2xl text-forest-800">
+          Poin {istilah.murid}
+        </h2>
         <div className="flex items-baseline gap-2">
           <div className="text-xs text-ink-500">Poin saat ini</div>
           <div className={`font-display text-4xl ${poinColor}`}>{poin}</div>
@@ -658,6 +658,8 @@ function ProgresForm({
   // tanggal yang sudah punya setoran di kategori ini (format YYYY-MM-DD)
   tanggalTerisi: string[]
 }) {
+  const istilah = useIstilah()
+  const { nilaiOptions } = istilah
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
@@ -1039,8 +1041,9 @@ function ProgresForm({
       {sudahAda && (
         <div className="p-3 bg-copper-500/10 border border-copper-500/30 rounded-lg text-sm text-copper-600">
           Tanggal ini sudah punya setoran di kategori{' '}
-          <span className="font-medium">{kategoriNama}</span>. Satu santri cuma
-          bisa satu setoran per hari per kategori — ubah lewat tombol{' '}
+          <span className="font-medium">{kategoriNama}</span>. Satu{' '}
+          {istilah.murid} cuma bisa satu setoran per hari per kategori — ubah
+          lewat tombol{' '}
           <span className="font-medium">Edit</span> di Riwayat setoran di bawah,
           atau pilih tanggal lain.
         </div>
@@ -1076,6 +1079,8 @@ function ProgresCard({
   institusiId: number
   isAdmin: boolean
 }) {
+  const { nilaiLabel } = useIstilah()
+  const kualitasLabel = { ...kualitasBase, ...nilaiLabel }
   const [isPending, startTransition] = useTransition()
   const [isEditing, setIsEditing] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -1272,6 +1277,7 @@ function ProgresEditForm({
   onSuccess: () => void
   onError: (msg: string) => void
 }) {
+  const { nilaiOptions } = useIstilah()
   const [isPending, startTransition] = useTransition()
 
   return (

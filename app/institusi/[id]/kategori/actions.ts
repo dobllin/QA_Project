@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { getIstilahInstitusi } from '@/lib/istilah-server'
 
 
 
@@ -125,7 +126,8 @@ export async function assignSantriKategori(
   const kategoriId = Number(formData.get('kategori_id'))
 
   if (!ustadzId || !santriId || !kategoriId) {
-    return { error: 'Ustadz, santri, dan kategori wajib dipilih' }
+    const { murid } = await getIstilahInstitusi(institusiId)
+    return { error: `Ustadz, ${murid}, dan kategori wajib dipilih` }
   }
 
   const admin = createAdminClient()
@@ -145,7 +147,8 @@ export async function assignSantriKategori(
     .eq('id', santriId)
     .single()
   if (!santri || santri.institusi_id !== institusiId) {
-    return { error: 'Santri tidak valid' }
+    const { Murid } = await getIstilahInstitusi(institusiId)
+    return { error: `${Murid} tidak valid` }
   }
 
   const { data: uInst } = await admin
@@ -168,7 +171,7 @@ export async function assignSantriKategori(
   if (error) {
     if (error.code === '23505') {
       return {
-        error: 'Santri ini sudah di-assign ke ustadz tersebut di kategori ini',
+        error: `${(await getIstilahInstitusi(institusiId)).Murid} ini sudah di-assign ke ustadz tersebut di kategori ini`,
       }
     }
     return { error: error.message }
@@ -229,7 +232,8 @@ export async function assignBanyakSantri(
   const validIds = (santriValid ?? []).map((x) => String((x as { id: string }).id))
 
   if (validIds.length === 0) {
-    return { error: 'Tidak ada santri valid yang dipilih.' }
+    const { murid } = await getIstilahInstitusi(institusiId)
+    return { error: `Tidak ada ${murid} valid yang dipilih.` }
   }
 
   // Cek mana yang sudah ter-assign, supaya tidak dobel.
@@ -255,7 +259,7 @@ export async function assignBanyakSantri(
     return {
       success: true,
       ditambah: 0,
-      pesan: 'Semua santri yang dipilih sudah ter-assign sebelumnya.',
+      pesan: `Semua ${(await getIstilahInstitusi(institusiId)).murid} yang dipilih sudah ter-assign sebelumnya.`,
     }
   }
 

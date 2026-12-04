@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import { updateSantri, deleteSantri } from './santri/actions'
 
 type Institusi = { nama: string; jenis: string }
@@ -32,6 +33,7 @@ export default function AdminOverviewClient({
   santriList: SantriRow[]
   institusiId: number
 }) {
+  const istilah = useIstilah()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [cari, setCari] = useState('')
 
@@ -84,7 +86,7 @@ export default function AdminOverviewClient({
       <div>
         <div className="mb-4">
           <h2 className="font-display text-2xl text-forest-800 mb-1">
-            Santri terdaftar
+            {istilah.Murid} terdaftar
             {q && (
               <span className="text-base font-normal text-copper-600">
                 {' '}· {santriTersaring.length} hasil
@@ -103,7 +105,7 @@ export default function AdminOverviewClient({
             type="text"
             value={cari}
             onChange={(e) => setCari(e.target.value)}
-            placeholder="Cari nama, kelas, atau halaqoh santri..."
+            placeholder={`Cari nama, kelas, atau halaqoh ${istilah.murid}...`}
             className="w-full px-3 py-2.5 mb-4 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700 focus:bg-cream-50 transition"
           />
         )}
@@ -111,15 +113,17 @@ export default function AdminOverviewClient({
         {santriList.length === 0 ? (
           <div className="bg-cream-50 border border-line rounded-xl p-8 text-center">
             <p className="text-sm text-ink-500">
-              Belum ada santri terdaftar. Tambah dari menu{' '}
-              <span className="text-forest-700 font-medium">Semua santri</span>{' '}
+              Belum ada {istilah.murid} terdaftar. Tambah dari menu{' '}
+              <span className="text-forest-700 font-medium">
+                Semua {istilah.murid}
+              </span>{' '}
               di samping.
             </p>
           </div>
         ) : santriTersaring.length === 0 ? (
           <div className="bg-cream-50 border border-line rounded-xl p-8 text-center">
             <p className="text-sm text-ink-500">
-              Tidak ada santri cocok dengan{' '}
+              Tidak ada {istilah.murid} cocok dengan{' '}
               <span className="font-medium">&ldquo;{cari}&rdquo;</span>.
             </p>
           </div>
@@ -222,13 +226,14 @@ function SantriEditRow({
   institusiId: number
   onDone: () => void
 }) {
+  const istilah = useIstilah()
   const [isPending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
 
   return (
     <div className="bg-cream-50 border border-forest-700/30 rounded-xl p-5">
       <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-3">
-        Edit santri
+        Edit {istilah.murid}
       </div>
       <form
         action={(fd) => {
@@ -310,7 +315,7 @@ function SantriEditRow({
           <button
             type="button"
             onClick={() => {
-              if (confirm(`Hapus santri ${santri.nama}?`)) {
+              if (confirm(`Hapus ${istilah.murid} ${santri.nama}?`)) {
                 startTransition(async () => {
                   await deleteSantri(institusiId, santri.id)
                   onDone()
@@ -320,7 +325,7 @@ function SantriEditRow({
             disabled={isPending}
             className="text-xs text-error-500 hover:underline disabled:opacity-50"
           >
-            Hapus santri
+            Hapus {istilah.murid}
           </button>
         </div>
       </form>

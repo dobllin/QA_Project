@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 
 import { useState, useTransition } from 'react'
+import { useIstilah } from '@/app/components/istilah-context'
 import Link from 'next/link'
 import {
   createKategori,
@@ -81,6 +82,7 @@ export default function KategoriClient({
   ustadzList: Ustadz[]
   santriList: Santri[]
 }) {
+  const istilah = useIstilah()
   const [activeTab, setActiveTab] = useState<'tambah' | number>(
     kategori[0]?.id ?? 'tambah'
   )
@@ -100,8 +102,8 @@ export default function KategoriClient({
           Kategori
         </h1>
         <p className="mt-4 text-sm text-ink-500 max-w-md leading-relaxed">
-          Kategori pembelajaran di {institusi.nama}. Kelola pengampu dan santri
-          per kategori dari sini.
+          Kategori pembelajaran di {institusi.nama}. Kelola pengampu dan{' '}
+          {istilah.murid} per kategori dari sini.
         </p>
       </div>
 
@@ -286,6 +288,7 @@ function KategoriDetail({
   santriList: Santri[]
   onDeleted: () => void
 }) {
+  const istilah = useIstilah()
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
@@ -318,7 +321,8 @@ function KategoriDetail({
             {kategori.nama}
           </h2>
           <p className="text-sm text-ink-500 mt-1">
-            {kategori.totalUstadz} pengampu · {kategori.totalSantri} santri
+            {kategori.totalUstadz} pengampu · {kategori.totalSantri}{' '}
+            {istilah.murid}
           </p>
         </div>
         <button
@@ -357,7 +361,8 @@ function KategoriDetail({
       {kategori.ustadzGroups.length === 0 ? (
         <div className="bg-cream-50 border border-line rounded-xl p-8 text-center mt-6">
           <p className="text-sm text-ink-500">
-            Belum ada pengampu di kategori ini. Assign ustadz + santri di atas.
+            Belum ada pengampu di kategori ini. Assign ustadz +{' '}
+            {istilah.murid} di atas.
           </p>
         </div>
       ) : (
@@ -389,6 +394,7 @@ function AssignForm({
   ustadzList: Ustadz[]
   santriList: Santri[]
 }) {
+  const istilah = useIstilah()
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
@@ -440,7 +446,7 @@ function AssignForm({
       return
     }
     if (dipilih.size === 0) {
-      setError('Centang minimal satu santri.')
+      setError(`Centang minimal satu ${istilah.murid}.`)
       return
     }
     startTransition(async () => {
@@ -456,7 +462,7 @@ function AssignForm({
         const n = res?.ditambah ?? 0
         const lewat = res?.dilewati ?? 0
         setSukses(
-          `${n} santri ditugaskan` +
+          `${n} ${istilah.murid} ditugaskan` +
             (lewat > 0 ? `, ${lewat} sudah ada sebelumnya` : '') +
             '.'
         )
@@ -496,7 +502,7 @@ function AssignForm({
       <div>
         <div className="flex items-center justify-between mb-1.5 flex-wrap gap-2">
           <label className="text-xs font-medium text-ink-700">
-            Santri{' '}
+            {istilah.Murid}{' '}
             {dipilih.size > 0 && (
               <span className="text-copper-600">({dipilih.size} dipilih)</span>
             )}
@@ -529,7 +535,7 @@ function AssignForm({
           <div className="max-h-64 overflow-y-auto border border-line rounded-lg divide-y divide-line/60 bg-cream-100">
             {santriTersaring.length === 0 ? (
               <div className="text-xs text-ink-400 italic p-3">
-                Tidak ada santri cocok dengan pencarian.
+                Tidak ada {istilah.murid} cocok dengan pencarian.
               </div>
             ) : (
               santriTersaring.map((s) => {
@@ -568,7 +574,7 @@ function AssignForm({
           {isPending
             ? 'Menugaskan...'
             : dipilih.size > 0
-            ? `Tugaskan ${dipilih.size} santri`
+            ? `Tugaskan ${dipilih.size} ${istilah.murid}`
             : 'Tugaskan'}
         </button>
       </div>
@@ -607,6 +613,7 @@ function UstadzCard({
   ustadzList: Ustadz[]
   santriList: Santri[]
 }) {
+  const istilah = useIstilah()
   const [isPending, startTransition] = useTransition()
   const router = useRouter()
   const [error, setError] = useState<string | null>(null)
@@ -661,20 +668,22 @@ function UstadzCard({
             {group.ustadzNama}
           </div>
         </div>
-        <div className="text-xs text-ink-500">{group.items.length} santri</div>
+        <div className="text-xs text-ink-500">
+          {group.items.length} {istilah.murid}
+        </div>
       </div>
 
       <div className="pt-3 border-t border-line/60">
         <div className="flex items-center justify-between mb-2">
           <div className="text-[10px] font-medium uppercase tracking-widest text-ink-500">
-            Santri ampuan
+            {istilah.Murid} ampuan
           </div>
           <button
             onClick={() => setShowAdd((v) => !v)}
             disabled={availableSantri.length === 0}
             className="text-xs text-forest-700 hover:text-forest-800 disabled:opacity-40 disabled:hover:text-forest-700"
           >
-            {showAdd ? 'Batal' : '+ Tugaskan santri'}
+            {showAdd ? 'Batal' : `+ Tugaskan ${istilah.murid}`}
           </button>
         </div>
 
@@ -685,7 +694,7 @@ function UstadzCard({
               onChange={(e) => setSantriId(e.target.value)}
               className="flex-1 px-3 py-1.5 bg-cream-100 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
             >
-              <option value="">— Pilih santri —</option>
+              <option value="">— Pilih {istilah.murid} —</option>
               {availableSantri.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nama}
