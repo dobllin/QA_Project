@@ -66,6 +66,11 @@
   --qa-item-h: 44px;
   --qa-item-gap: 6px;
   --qa-sub-h: 36px;
+  /* Tab bar bawah (mobile): item 56px + 4px atas/bawah. Konten & tombol
+     yang menempel di bawah memakai --bottom-nav-h (+ safe area iPhone). */
+  --bottom-nav-item: 56px;
+  --bottom-nav-pad: 4px;
+  --bottom-nav-h: 65px; /* 56 + 4 + 4 + garis atas 1px */
 }
 
 body {

@@ -25,6 +25,9 @@ export const viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
+  // Konten boleh sampai ke tepi layar iPhone; area aman diatur lewat
+  // env(safe-area-inset-*) (header atas & tab bar bawah).
+  viewportFit: 'cover' as const,
 }
 
 export default function RootLayout({

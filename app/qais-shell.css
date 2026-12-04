@@ -46,6 +46,10 @@
 
 /* ---------- Layout dasar ---------- */
 .qa-shell { min-height: 100vh; display: flex; }
+/* dvh: tinggi tidak loncat saat bar browser HP muncul/hilang */
+@supports (min-height: 100dvh) {
+  .qa-shell { min-height: 100dvh; }
+}
 .qa-main {
   position: relative;
   flex: 1;
@@ -350,28 +354,39 @@
     flex: none;
   }
   .qa-mhead__btn:focus-visible { box-shadow: 0 0 0 2px var(--color-qa-gold-light); outline: none; }
-  .qa-content { padding: 1.25rem 1rem calc(110px + env(safe-area-inset-bottom)); }
+  /* Ruang bawah = tinggi tab bar + safe area iPhone + napas, supaya isi
+     paling bawah (tombol/isian) tidak pernah tertimpa nav. */
+  .qa-content {
+    padding: 1.25rem 1rem calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 24px);
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
   .qa-main::before { width: 320px; height: 320px; top: -120px; right: -120px; }
 
+  /* Tab bar menempel penuh di dasar layar (bukan kapsul melayang). */
   .qa-bnav {
     display: block;
     position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 0;
+    right: 0;
+    bottom: 0;
     z-index: 45;
-    border-radius: 22px;
+    border-radius: 20px 20px 0 0;
     background: var(--qa-sidebar-bg);
-    box-shadow: 0 10px 28px rgba(5, 34, 25, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    padding: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.15);
+    padding: var(--bottom-nav-pad) 6px calc(var(--bottom-nav-pad) + env(safe-area-inset-bottom));
+    transition: transform 0.25s ease;
   }
+  /* Disembunyikan sementara saat keyboard HP terbuka (isian difokus). */
+  .qa-bnav.is-sembunyi { transform: translateY(110%); }
   .qa-bnav__list { position: relative; display: flex; list-style: none; margin: 0; padding: 0; z-index: 1; }
   .qa-bnav__list > li { flex: 1; min-width: 0; }
   .qa-bnav__pill {
     position: absolute;
-    top: 6px;
-    bottom: 6px;
+    top: var(--bottom-nav-pad);
     left: 6px;
+    height: var(--bottom-nav-item);
     border-radius: 16px;
     background: var(--qa-active-bg);
     border: 1px solid var(--color-qa-green-line);
@@ -399,7 +414,8 @@
     align-items: center;
     justify-content: center;
     gap: 3px;
-    min-height: 54px;
+    height: var(--bottom-nav-item);
+    min-height: 44px;
     width: 100%;
     color: var(--color-qa-nav-text);
     font-size: 11px;
@@ -418,6 +434,9 @@
   .qa-bnav__item[aria-current='page'] svg, .qa-bnav__item.is-aktif svg { transform: translateY(-2px) scale(1.1); }
   .qa-bnav__item:focus-visible { box-shadow: 0 0 0 2px var(--color-qa-gold-light); }
 }
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .qa-bnav { transition: none; }
+}
 
 /* ---------- Sheet "Lainnya" / akun ---------- */
 .qa-sheet-bg {
@@ -429,21 +448,26 @@
   animation: qa-pudar 0.2s ease;
 }
 .qa-sheet {
+  /* Menempel ke dasar layar, serasi dengan tab bar. */
   position: fixed;
-  left: 10px;
-  right: 10px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  left: 0;
+  right: 0;
+  bottom: 0;
   z-index: 71;
   max-height: 80vh;
   overflow-y: auto;
-  border-radius: 22px;
+  border-radius: 20px 20px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
   background: var(--qa-sidebar-bg);
   color: var(--color-qa-nav-text);
-  padding: 14px 12px;
+  padding: 14px 12px calc(14px + env(safe-area-inset-bottom));
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35);
   animation: qa-naik-sheet 0.3s var(--qa-bounce);
 }
 .qa-sheet .qa-item { height: 48px; }
+@supports (max-height: 80dvh) {
+  .qa-sheet { max-height: 80dvh; }
+}
 .qa-sheet__judul { padding: 2px 14px 10px; }
 .qa-sheet__garis { height: 1px; background: rgba(255, 255, 255, 0.1); margin: 8px 4px; }
 @keyframes qa-pudar { from { opacity: 0; } }

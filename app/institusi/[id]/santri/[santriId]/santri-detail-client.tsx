@@ -1150,7 +1150,7 @@ function ProgresForm({
 
       {/* Tombol simpan: menempel di bawah layar HP supaya selalu terlihat */}
       <div
-        className={`${sudahAda ? '' : 'sticky bottom-[calc(92px+env(safe-area-inset-bottom))] md:static'} z-10 -mx-1 px-1 pt-2 bg-gradient-to-t from-cream-50 via-cream-50 to-transparent`}
+        className={`${sudahAda ? '' : 'sticky bottom-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom)+8px)] md:static'} z-10 -mx-1 px-1 pt-2 bg-gradient-to-t from-cream-50 via-cream-50 to-transparent`}
       >
         <button
           type="submit"

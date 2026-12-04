@@ -52,6 +52,7 @@ export default function AppShell({
   const { menu } = konfigurasi
   const aktif = indeksAktif(menu, pathname)
   const [sheet, setSheet] = useState<null | 'lainnya' | 'akun'>(null)
+  const keyboardTerbuka = useKeyboardHp()
 
   // Tutup sheet saat pindah halaman (pola "sesuaikan state saat render").
   const [pathSebelum, setPathSebelum] = useState(pathname)
@@ -90,7 +91,13 @@ export default function AppShell({
           </div>
         </main>
 
-        <BottomNav menu={menu} aktif={aktif} bukaLainnya={() => setSheet('lainnya')} sheetTerbuka={sheet === 'lainnya'} />
+        <BottomNav
+          menu={menu}
+          aktif={aktif}
+          bukaLainnya={() => setSheet('lainnya')}
+          sheetTerbuka={sheet === 'lainnya'}
+          sembunyi={keyboardTerbuka}
+        />
 
         {sheet && (
           <Sheet
@@ -285,6 +292,35 @@ function Sidebar({
 // ============================================================
 // Bottom nav (mobile)
 // ============================================================
+
+/**
+ * true saat isian teks di konten sedang difokus di layar HP (≤768px),
+ * yaitu saat keyboard virtual biasanya terbuka. Tab bar disembunyikan
+ * sementara supaya tidak menutupi isian.
+ */
+function useKeyboardHp() {
+  const [terbuka, setTerbuka] = useState(false)
+  useEffect(() => {
+    const isianTeks = (el: Element | null) =>
+      !!el &&
+      el.closest('.qa-main') !== null &&
+      (el.tagName === 'TEXTAREA' ||
+        el.tagName === 'SELECT' ||
+        (el.tagName === 'INPUT' &&
+          !['checkbox', 'radio', 'button', 'submit', 'reset', 'file', 'range', 'color'].includes(
+            (el as HTMLInputElement).type
+          )))
+    const cek = () => setTerbuka(window.innerWidth <= 768 && isianTeks(document.activeElement))
+    const keluar = () => setTimeout(cek, 50) // tunggu fokus pindah ke elemen berikutnya
+    document.addEventListener('focusin', cek)
+    document.addEventListener('focusout', keluar)
+    return () => {
+      document.removeEventListener('focusin', cek)
+      document.removeEventListener('focusout', keluar)
+    }
+  }, [])
+  return terbuka
+}
 const MAKS_SLOT = 5
 
 function BottomNav({
@@ -292,11 +328,13 @@ function BottomNav({
   aktif,
   bukaLainnya,
   sheetTerbuka,
+  sembunyi,
 }: {
   menu: MenuItem[]
   aktif: number
   bukaLainnya: () => void
   sheetTerbuka: boolean
+  sembunyi: boolean
 }) {
   const adaLainnya = menu.length > MAKS_SLOT
   const utama = adaLainnya ? menu.slice(0, MAKS_SLOT - 1) : menu
@@ -305,7 +343,7 @@ function BottomNav({
   const idxPil = aktif >= 0 && aktif < utama.length ? aktif : adaLainnya && aktif >= 0 ? utama.length : -1
 
   return (
-    <nav className="qa-bnav" aria-label="Menu utama (mobile)">
+    <nav className={`qa-bnav ${sembunyi ? 'is-sembunyi' : ''}`} aria-label="Menu utama (mobile)">
       <div
         className="qa-bnav__pill"
         aria-hidden
