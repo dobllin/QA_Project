@@ -3,18 +3,13 @@ import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { logout } from '../../login/actions'
 import AppShell from '@/app/components/app-shell'
+import { getIstilah } from '@/lib/istilah'
 import GantiPassword from '@/app/components/ganti-password'
 
 const peranLabel: Record<string, string> = {
   ustadz: 'Ustadz',
   ustadzah: 'Ustadzah',
   admin: 'Admin institusi',
-}
-
-const jenisLabel: Record<string, string> = {
-  RA: 'Raudhatul Athfal',
-  TPQ: 'Taman Pendidikan Quran',
-  PONPES: 'Pondok Pesantren',
 }
 
 export default async function InstitusiLayout({
@@ -69,7 +64,10 @@ export default async function InstitusiLayout({
   }
 
   const isAdmin = userPerans.includes('admin')
-  const isPondok = institusi.jenis === 'PONPES'
+  // Istilah + logo institusi ini. Dikirim ke AppShell supaya semua
+  // client component di bawahnya bisa baca lewat useIstilah().
+  const istilah = getIstilah(institusi.jenis)
+  const isPondok = istilah.isPondok
 
   const { count: totalAssignments } = await supabase
     .from('user_institusi')
@@ -81,10 +79,11 @@ export default async function InstitusiLayout({
 
   return (
     <AppShell
+      istilah={istilah}
       brand={
         <Link href={`/institusi/${institusi.id}`} className="block min-w-0">
           <div className="text-[9px] font-medium uppercase tracking-[0.16em] text-copper-600 truncate">
-            {jenisLabel[institusi.jenis] ?? institusi.jenis}
+            {istilah.jenisLabel}
           </div>
           <div className="font-display text-base text-forest-800 leading-tight truncate">
             {institusi.nama}
@@ -95,7 +94,7 @@ export default async function InstitusiLayout({
         <>
           <div className="p-6 border-b border-line">
             <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-copper-600 mb-1">
-              {jenisLabel[institusi.jenis] ?? institusi.jenis}
+              {istilah.jenisLabel}
             </div>
             <Link href={`/institusi/${institusi.id}`}>
               <div className="font-display text-lg text-forest-800 leading-tight">
@@ -113,7 +112,7 @@ export default async function InstitusiLayout({
           <nav className="flex-1 p-3 space-y-0.5">
             <NavItem href={`/institusi/${institusi.id}`}>Ringkasan</NavItem>
             <NavItem href={`/institusi/${institusi.id}/santri`}>
-              {isAdmin ? 'Semua santri' : 'Santri saya'}
+              {isAdmin ? `Semua ${istilah.murid}` : `${istilah.Murid} saya`}
             </NavItem>
 
             {isAdmin && (
@@ -129,6 +128,10 @@ export default async function InstitusiLayout({
 
             <NavItem href={`/institusi/${institusi.id}/laporan`}>
               {isAdmin ? 'Laporan' : 'Laporan & absensi'}
+            </NavItem>
+
+            <NavItem href={`/institusi/${institusi.id}/rapor`}>
+              Rapor
             </NavItem>
 
             <NavItem href={`/institusi/${institusi.id}/target`}>
