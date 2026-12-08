@@ -6,8 +6,11 @@
 // Editor rapor. Perubahan ditampung lokal lalu dikirim saat
 // "Simpan draf". Sel nilai:
 //   - kosong + placeholder abu-abu = memakai nilai otomatis
-//   - berisi angka (bingkai tembaga) = override manual guru
+//   - berisi angka (bingkai tembaga) = override manual guru,
+//     nilai asli dari data tetap ditampilkan di bawahnya
 //   - tombol ↺ = hapus override, kembali ke otomatis
+// Nilai otomatis = proyeksi dari data guru sampai hari ini (disinkron
+// tiap rapor draf dibuka, lihat page.tsx).
 // ============================================================
 
 import { useMemo, useState, useTransition } from 'react'
@@ -21,7 +24,7 @@ import {
   type BarisRapor,
   type RaporConfig,
 } from '@/lib/rapor/template'
-import { cariPredikat, formatNilai, nilaiEfektif, teksCapaian } from '@/lib/rapor/hitung'
+import { KOLOM_ABSEN, cariPredikat, formatNilai, nilaiEfektif, teksCapaian } from '@/lib/rapor/hitung'
 import DokumenRapor, { GAYA_RAPOR } from '../dokumen-rapor'
 import PageHeader from '@/app/components/shell/page-header'
 import { fontArab } from '../font-arab'
@@ -45,7 +48,15 @@ type Props = {
   periodeLabel: string
   peringkat: { peringkat: number; dari: number } | null
   kategoriNama: Record<string, string>
+  /** Rentang data rapor + tanggal hari ini, untuk label proyeksi. */
+  proyeksi: { mulai: string; selesai: string; hariIni: string; galat: string | null }
+  /** false = tabel kehadiran_mapel belum dibuat (SQL belum dijalankan). */
+  absenMapelSiap: boolean
 }
+
+const tglPendek = (iso: string) =>
+  new Date(iso + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+const LABEL_ABSEN: Record<string, string> = { hadir: 'Hadir', sakit: 'Sakit', izin: 'Izin', alpha: 'Alpha' }
 
 type Ekskul = { nama: string; prestasi: string; keterangan: string }
 
@@ -223,7 +234,9 @@ export default function EditorClient(props: Props) {
     const s = ambil(baris, kolom)
     const manual = s.nilai_manual !== null && s.nilai_manual !== undefined
     const salah = manual && Number.isNaN(Number(s.nilai_manual))
+    const asli = formatNilai(s.nilai_otomatis)
     return (
+      <div>
       <div className="flex items-center gap-1">
         <input
           inputMode="decimal"
@@ -250,6 +263,12 @@ export default function EditorClient(props: Props) {
             ↺
           </button>
         )}
+      </div>
+      {manual && otomatis && (
+        <div className="text-[11px] text-ink-400 leading-tight mt-0.5" title="Nilai dari data guru sebelum diubah">
+          asli: {asli || '—'}
+        </div>
+      )}
       </div>
     )
   }
@@ -425,6 +444,66 @@ export default function EditorClient(props: Props) {
     ))
   }
 
+  const tabelAbsenMapel = () => {
+    const mapel = config.baris[jenis].filter((b) => b.label)
+    return (
+      <div className="mb-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+          <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-copper-600">
+            Kehadiran per mata pelajaran (pertemuan)
+          </div>
+          <a href={`/institusi/${institusiId}/rapor/absen?jenis=${jenis}`} className="text-xs text-forest-700 hover:underline">
+            Isi absen mapel →
+          </a>
+        </div>
+        {!props.absenMapelSiap ? (
+          <div className="bg-cream-50 border border-line rounded-xl p-4 text-sm text-ink-700">
+            Absen per mapel belum aktif. Jalankan <code>supabase/absen-mapel.sql</code> di Supabase → SQL Editor.
+          </div>
+        ) : (
+          <div className="bg-cream-50 border border-line rounded-xl overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-ink-500 border-b border-line">
+                  <th className="px-3 py-2 font-medium">Mata pelajaran</th>
+                  {KOLOM_ABSEN.map((kol) => (
+                    <th key={kol} className="px-3 py-2 font-medium">
+                      {LABEL_ABSEN[kol]}
+                    </th>
+                  ))}
+                  <th className="px-3 py-2 font-medium">% hadir</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mapel.map((b) => {
+                  const v = Object.fromEntries(KOLOM_ABSEN.map((kol) => [kol, nilaiEfektif(ambil(b.key, kol))]))
+                  const total = KOLOM_ABSEN.reduce((a, kol) => a + (v[kol] ?? 0), 0)
+                  const adaData = KOLOM_ABSEN.some((kol) => v[kol] !== null)
+                  return (
+                    <tr key={b.key} className="border-b border-line/60 last:border-0 align-top">
+                      <td className="px-3 py-2 text-ink-900">{b.label}</td>
+                      {KOLOM_ABSEN.map((kol) => (
+                        <td key={kol} className="px-3 py-2">
+                          {selAngka({ baris: b.key, kolom: kol })}
+                        </td>
+                      ))}
+                      <td className="px-3 py-2 text-ink-700">
+                        {adaData && total > 0 ? `${Math.round(((v.hadir ?? 0) / total) * 100)}%` : '—'}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-[11px] text-ink-400 mt-2">
+          Dari menu Absen mapel dalam rentang periode. Terpisah dari kehadiran harian/halaqoh.
+        </p>
+      </div>
+    )
+  }
+
   const ekskul = (data.ekskul ?? []) as Ekskul[]
   const setEkskul = (list: Ekskul[]) => ubahData({ ekskul: list })
 
@@ -457,7 +536,7 @@ export default function EditorClient(props: Props) {
         actions={<>
             {!final && jenis !== 'perkembangan' && (
               <button className={btnGaris} disabled={pending} onClick={tarik}>
-                Tarik dari Nilai Kajian
+                Perbarui dari data guru
               </button>
             )}
             {!final && (
@@ -486,6 +565,28 @@ export default function EditorClient(props: Props) {
           className={`mb-4 rounded-lg px-4 py-3 text-sm ${pesan.ok ? 'bg-success-500/10 text-success-500' : 'bg-error-50 text-error-500'}`}
         >
           {pesan.teks}
+        </div>
+      )}
+      {jenis !== 'perkembangan' && (
+        <div className="mb-4 rounded-lg px-4 py-3 text-sm bg-cream-50 border border-line text-ink-700">
+          {final ? (
+            <>Rapor final — angka tidak lagi mengikuti data guru.</>
+          ) : props.proyeksi.hariIni < props.proyeksi.selesai ? (
+            <>
+              <span className="font-medium text-forest-800">Proyeksi sementara</span> — kolom &ldquo;Otomatis&rdquo;
+              dihitung dari data guru {tglPendek(props.proyeksi.mulai)} s/d hari ini ({tglPendek(props.proyeksi.hariIni)}),
+              periode berakhir {tglPendek(props.proyeksi.selesai)}. Angka ikut berubah tiap guru mengisi data; nilai yang
+              Anda ubah manual tetap dipakai.
+            </>
+          ) : (
+            <>
+              Data periode {tglPendek(props.proyeksi.mulai)} – {tglPendek(props.proyeksi.selesai)} sudah lengkap. Periksa
+              dan ubah bila perlu, lalu finalisasi.
+            </>
+          )}
+          {props.proyeksi.galat && (
+            <span className="block mt-1 text-error-500">Gagal memperbarui otomatis: {props.proyeksi.galat}</span>
+          )}
         </div>
       )}
       {adaPerubahan && !final && (
@@ -576,6 +677,9 @@ export default function EditorClient(props: Props) {
 
       {/* Tabel utama */}
       {jenis === 'perkembangan' ? tabelPerkembangan() : tabelNilai(config.baris[jenis])}
+
+      {/* Kehadiran per mapel */}
+      {jenis !== 'perkembangan' && tabelAbsenMapel()}
 
       {/* Tambahan formal */}
       {jenis === 'formal' && (

@@ -8,6 +8,7 @@ import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useIstilah } from '@/app/components/istilah-context'
+import { formatNilai } from '@/lib/rapor/hitung'
 import { JENIS_DOKUMEN, JENIS_PENILAIAN, type JenisDokumen, type JenisPenilaian } from '@/lib/rapor/template'
 import { bukaRapor, bukaRaporKelas, tarikNilaiBanyak } from './actions'
 import PageHeader from '@/app/components/shell/page-header'
@@ -23,6 +24,8 @@ type Props = {
   kelas: string | null
   santriList: { id: string; nama: string; kelas: string }[]
   statusMap: Record<string, { id: string; status: string; ditarik_pada: string | null }>
+  /** raporId -> rata-rata nilai sementara (null = belum ada nilai). */
+  rataMap: Record<string, number | null>
 }
 
 const selectCls =
@@ -100,16 +103,21 @@ export default function RaporClient(p: Props) {
         title="Rapor"
         subtitle={
           <>
-            Rapor dimulai kosong. Tekan &ldquo;Tarik dari Nilai Kajian&rdquo; untuk saran nilai, lalu periksa dan ubah
-            manual sebelum finalisasi.
+            Rapor tersambung ke data guru (nilai kajian, absen mapel, kehadiran, hafalan). Tiap rapor draf dibuka, nilainya
+            diperbarui jadi proyeksi sampai hari ini. Nilai tetap bisa diubah manual sampai finalisasi.
           </>
         }
         actions={
-          p.isAdmin ? (
-            <Link href={`/institusi/${p.institusiId}/rapor/pengaturan`} className={btnGaris}>
-              Pengaturan rapor
+          <>
+            <Link href={`/institusi/${p.institusiId}/rapor/absen`} className={btnGaris}>
+              Absen mapel
             </Link>
-          ) : undefined
+            {p.isAdmin && (
+              <Link href={`/institusi/${p.institusiId}/rapor/pengaturan`} className={btnGaris}>
+                Pengaturan rapor
+              </Link>
+            )}
+          </>
         }
       />
 
@@ -178,7 +186,7 @@ export default function RaporClient(p: Props) {
               className="flex-1 min-w-[180px] px-3 py-2 bg-cream-50 border border-line rounded-lg text-sm focus:outline-none focus:border-forest-700"
             />
             <button className={btnUtama} disabled={pending || !daftar.length} onClick={prosesSemua}>
-              {pending ? 'Memproses…' : p.jenis === 'perkembangan' ? 'Siapkan semua' : 'Siapkan & tarik nilai semua'}
+              {pending ? 'Memproses…' : p.jenis === 'perkembangan' ? 'Siapkan semua' : 'Siapkan & perbarui nilai semua'}
             </button>
             <a
               className={`${btnGaris} ${idsAda.length ? '' : 'pointer-events-none opacity-50'}`}
@@ -207,13 +215,14 @@ export default function RaporClient(p: Props) {
                   <th className="px-4 py-3 font-medium">{istilah.Murid}</th>
                   <th className="px-4 py-3 font-medium">Kelas</th>
                   <th className="px-4 py-3 font-medium">Status</th>
+                  {p.jenis !== 'perkembangan' && <th className="px-4 py-3 font-medium">Rata-rata</th>}
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
                 {daftar.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-6 text-center text-ink-500">
+                    <td colSpan={5} className="px-4 py-6 text-center text-ink-500">
                       Tidak ada {istilah.murid} {p.kelas !== null ? 'di kelas ini' : 'yang bisa Anda akses'}.
                     </td>
                   </tr>
@@ -231,10 +240,15 @@ export default function RaporClient(p: Props) {
                           <span className="text-success-500 font-medium">Final</span>
                         ) : (
                           <span className="text-copper-600">
-                            Draf{st.ditarik_pada ? '' : ' · belum ditarik'}
+                            Draf{st.ditarik_pada ? '' : ' · belum diperbarui'}
                           </span>
                         )}
                       </td>
+                      {p.jenis !== 'perkembangan' && (
+                        <td className="px-4 py-3 text-ink-700 font-medium">
+                          {st ? formatNilai(p.rataMap[st.id] ?? null) || '—' : '—'}
+                        </td>
+                      )}
                       <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
                         <button className={btnGaris} disabled={pending} onClick={() => buka(s.id)}>
                           {st ? 'Buka' : 'Buat'}
@@ -256,6 +270,12 @@ export default function RaporClient(p: Props) {
               </tbody>
             </table>
           </div>
+          {p.jenis !== 'perkembangan' && (
+            <p className="text-[11px] text-ink-400 mt-2">
+              Rata-rata = proyeksi per terakhir rapor diperbarui. Tekan &ldquo;Siapkan &amp; perbarui nilai semua&rdquo;
+              untuk menyegarkan satu kelas dengan data guru terbaru.
+            </p>
+          )}
         </>
       )}
     </div>

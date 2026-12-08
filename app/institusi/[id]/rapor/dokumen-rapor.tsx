@@ -18,7 +18,7 @@ import {
   type BarisRapor,
   type RaporConfig,
 } from '@/lib/rapor/template'
-import { cariPredikat, formatNilai, nilaiEfektif, ringkasanNilai, teksCapaian } from '@/lib/rapor/hitung'
+import { KOLOM_ABSEN, cariPredikat, formatNilai, nilaiEfektif, ringkasanNilai, teksCapaian } from '@/lib/rapor/hitung'
 
 export type DokumenProps = {
   item: RaporLengkap
@@ -138,6 +138,85 @@ function semesterTeks(s: number) {
   return `${s} (${s === 1 ? 'Ganjil' : 'Genap'})`
 }
 
+// ---------------- Lampiran: kehadiran per mapel ----------------
+/**
+ * Halaman tambahan rekap absen per mapel. Hanya tercetak kalau ada
+ * data (otomatis/manual) di minimal satu mapel, supaya rapor tanpa
+ * absen mapel tetap sama seperti sebelumnya.
+ */
+function LampiranAbsenMapel({
+  item,
+  config,
+  judulKop,
+  baris,
+}: {
+  item: RaporLengkap
+  config: RaporConfig
+  judulKop: string[]
+  baris: BarisRapor[]
+}) {
+  const { rapor, santri, periode } = item
+  const sel = selMap(item.nilai)
+  const rekap = baris
+    .filter((b) => b.label)
+    .map((b) => {
+      const v = Object.fromEntries(KOLOM_ABSEN.map((k) => [k, nilaiEfektif(sel.get(`${b.key}|${k}`))])) as Record<
+        (typeof KOLOM_ABSEN)[number],
+        number | null
+      >
+      const ada = KOLOM_ABSEN.some((k) => v[k] !== null)
+      const total = KOLOM_ABSEN.reduce((a, k) => a + (v[k] ?? 0), 0)
+      return { b, v, ada, persen: ada && total > 0 ? Math.round(((v.hadir ?? 0) / total) * 100) : null }
+    })
+  if (!rekap.some((r) => r.ada)) return null
+  return (
+    <section className="rp-page">
+      <Draf status={rapor.status} />
+      <Kop config={config} judul={judulKop} />
+      <h1 className="rp-judul">REKAP KEHADIRAN PER MATA PELAJARAN</h1>
+      <Identitas
+        kiri={[
+          ['Nama', santri.nama],
+          ['No. Induk', santri.no_induk ?? ''],
+        ]}
+        kanan={[
+          ['Kelas', santri.kelas ?? ''],
+          ['Semester', semesterTeks(periode.semester)],
+          ['Tahun Ajaran', periode.tahun_ajaran],
+        ]}
+      />
+      <table className="rp-tabel">
+        <thead>
+          <tr>
+            <th style={{ width: '8mm' }}>No</th>
+            <th>Mata Pelajaran</th>
+            <th style={{ width: '16mm' }}>Hadir</th>
+            <th style={{ width: '16mm' }}>Sakit</th>
+            <th style={{ width: '16mm' }}>Izin</th>
+            <th style={{ width: '16mm' }}>Alpha</th>
+            <th style={{ width: '18mm' }}>% Hadir</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rekap.map(({ b, v, ada, persen }, i) => (
+            <tr key={b.key}>
+              <td className="rp-c">{i + 1}</td>
+              <td>{b.label}</td>
+              {KOLOM_ABSEN.map((k) => (
+                <td key={k} className="rp-c">
+                  {ada ? formatNilai(v[k] ?? 0) : ''}
+                </td>
+              ))}
+              <td className="rp-c">{persen === null ? '' : `${persen}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="rp-kecil">Jumlah pertemuan per mata pelajaran selama periode penilaian.</p>
+    </section>
+  )
+}
+
 // ---------------- Dokumen 3: Ma'had ----------------
 function DokumenMahad({ item, config, peringkat, jumlahPeringkat }: DokumenProps) {
   const { rapor, santri, periode } = item
@@ -189,6 +268,7 @@ function DokumenMahad({ item, config, peringkat, jumlahPeringkat }: DokumenProps
   }
 
   return (
+    <>
     <section className="rp-page">
       <Draf status={rapor.status} />
       <Kop config={config} judul={config.kop.judulMahad} />
@@ -261,6 +341,8 @@ function DokumenMahad({ item, config, peringkat, jumlahPeringkat }: DokumenProps
         namaKanan={(data.penandatangan as string) ?? ''}
       />
     </section>
+    <LampiranAbsenMapel item={item} config={config} judulKop={config.kop.judulMahad} baris={baris} />
+    </>
   )
 }
 
@@ -396,6 +478,7 @@ function DokumenFormal({ item, config }: DokumenProps) {
           namaKanan={(data.penandatangan as string) ?? ''}
         />
       </section>
+      <LampiranAbsenMapel item={item} config={config} judulKop={config.kop.judulFormal} baris={baris} />
     </>
   )
 }

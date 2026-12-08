@@ -7,7 +7,8 @@
 
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/utils/supabase/admin'
-import { cekAkses, labelPeriode, type AksesRapor, type Periode } from '@/lib/rapor/server'
+import { cekAkses, labelPeriode, muatConfig, type AksesRapor, type Periode } from '@/lib/rapor/server'
+import { nilaiEfektif, ringkasanNilai } from '@/lib/rapor/hitung'
 import { JENIS_DOKUMEN, JENIS_PENILAIAN, type JenisDokumen, type JenisPenilaian } from '@/lib/rapor/template'
 import RaporClient from './rapor-client'
 import PageHeader from '@/app/components/shell/page-header'
@@ -102,8 +103,35 @@ export default async function RaporPage({
     }
   }
 
+  // Rata-rata sementara (nilai efektif baris rapor) untuk rapor yang sudah ada.
+  const rataMap: Record<string, number | null> = {}
+  const raporIds = Object.values(statusMap).map((r) => r.id)
+  if (jenis !== 'perkembangan' && raporIds.length) {
+    const config = await muatConfig(institusiId)
+    const keys = config.baris[jenis].map((b) => b.key)
+    const { data: nilai } = await admin
+      .from('rapor_nilai')
+      .select('rapor_id, baris_key, nilai_otomatis, nilai_manual')
+      .in('rapor_id', raporIds)
+      .eq('kolom', 'nilai')
+      .in('baris_key', keys)
+    const per = new Map<string, (number | null)[]>()
+    for (const n of nilai ?? []) {
+      const arr = per.get(n.rapor_id as string) ?? []
+      arr.push(
+        nilaiEfektif({
+          nilai_otomatis: n.nilai_otomatis === null ? null : Number(n.nilai_otomatis),
+          nilai_manual: n.nilai_manual === null ? null : Number(n.nilai_manual),
+        })
+      )
+      per.set(n.rapor_id as string, arr)
+    }
+    for (const id of raporIds) rataMap[id] = ringkasanNilai(per.get(id) ?? []).rata
+  }
+
   return (
     <RaporClient
+      rataMap={rataMap}
       institusiId={institusiId}
       isAdmin={akses.isAdmin}
       periodeList={periodeList.map((p) => ({ id: p.id, label: labelPeriode(p) }))}

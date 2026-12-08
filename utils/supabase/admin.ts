@@ -18,5 +18,12 @@ export function createAdminClient() {
       autoRefreshToken: false,
       persistSession: false,
     },
+    // Next.js memoize fetch GET yang identik dalam satu render server.
+    // Akibatnya pola "baca → tulis → baca lagi" (mis. editor rapor yang
+    // sinkron dulu lalu memuat ulang) dapat data lama. Signal baru per
+    // request mematikan memoization itu (lihat docs fetch → Memoization).
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ?? new AbortController().signal }),
+    },
   })
 }

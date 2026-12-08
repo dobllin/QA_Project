@@ -100,10 +100,19 @@ export function menuInstitusi(opts: { institusiId: number; isAdmin: boolean; ist
           ikon: 'rapor',
           anak: [
             { label: 'Daftar rapor', href: `${base}/rapor` },
+            { label: 'Absen mapel', href: `${base}/rapor/absen` },
             { label: 'Pengaturan rapor', href: `${base}/rapor/pengaturan` },
           ],
         }
-      : { label: 'Rapor', href: `${base}/rapor`, ikon: 'rapor' }
+      : {
+          label: 'Rapor',
+          href: `${base}/rapor`,
+          ikon: 'rapor',
+          anak: [
+            { label: 'Daftar rapor', href: `${base}/rapor` },
+            { label: 'Absen mapel', href: `${base}/rapor/absen` },
+          ],
+        }
   )
   menu.push({ label: 'Target', href: `${base}/target`, ikon: 'target' })
   if (istilah.isPondok) {

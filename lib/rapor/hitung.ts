@@ -93,6 +93,28 @@ export function hitungAbsensi(rows: KehadiranRow[], mulai: string, selesai: stri
   return out
 }
 
+// ---------- Kehadiran per mapel ----------
+/** Kolom rapor_nilai untuk rekap hadir per mapel (baris_key = mapel). */
+export const KOLOM_ABSEN = ['hadir', 'sakit', 'izin', 'alpha'] as const
+export type KolomAbsen = (typeof KOLOM_ABSEN)[number]
+
+export type AbsenMapelRow = { baris_key: string; tanggal: string; status: string }
+
+/**
+ * Rekap per mapel dalam rentang [mulai, selesai]. Mapel tanpa catatan
+ * sama sekali tidak muncul di hasil (→ sel kosong, bukan 0 karangan).
+ */
+export function hitungAbsenMapel(rows: AbsenMapelRow[], mulai: string, selesai: string) {
+  const out: Record<string, Record<KolomAbsen, number>> = {}
+  for (const r of rows) {
+    if (r.tanggal < mulai || r.tanggal > selesai) continue
+    if (!(KOLOM_ABSEN as readonly string[]).includes(r.status)) continue
+    const m = (out[r.baris_key] ??= { hadir: 0, sakit: 0, izin: 0, alpha: 0 })
+    m[r.status as KolomAbsen]++
+  }
+  return out
+}
+
 // ---------- Hafalan ----------
 export type ProgresHafalan = {
   tanggal: string

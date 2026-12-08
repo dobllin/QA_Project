@@ -21,19 +21,11 @@ import {
   cekAkses,
   cekAdmin,
   bolehSantri,
-  muatConfig,
-  rentangPeriode,
   namaProfil,
-  type Periode,
 } from '@/lib/rapor/server'
 import { gabungConfig, type JenisDokumen, type JenisPenilaian, type RaporConfig } from '@/lib/rapor/template'
-import {
-  rataRataKajian,
-  hitungAbsensi,
-  hitungHafalan,
-  type ProgresNilai,
-  type ProgresHafalan,
-} from '@/lib/rapor/hitung'
+import { KOLOM_ABSEN } from '@/lib/rapor/hitung'
+import { sinkronRapor } from '@/lib/rapor/sinkron'
 
 type Hasil<T = object> = ({ ok: true } & T) | { ok: false; error: string }
 
@@ -249,125 +241,16 @@ export async function bukaRaporKelas(
 // ============================================================
 // TARIK NILAI
 // ============================================================
-type BarisOtomatis = { baris_key: string; kolom: string; nilai_otomatis: number | null; sumber: object | null }
-
-async function hitungOtomatis(
-  institusiId: number,
-  santriId: string,
-  jenis: JenisDokumen,
-  penilaian: JenisPenilaian,
-  periode: Periode,
-  config: RaporConfig
-): Promise<BarisOtomatis[]> {
-  const admin = createAdminClient()
-  const { mulai, selesai } = rentangPeriode(periode, penilaian)
-  const out: BarisOtomatis[] = []
-
-  // 1. Nilai kajian (formal & ma'had)
-  if (jenis !== 'perkembangan') {
-    const mapping = config.mapping[jenis] ?? {}
-    const kategoriIds = Array.from(
-      new Set(Object.values(mapping).flatMap((s) => s.map((x) => x.kategoriId)))
-    )
-    let progres: ProgresNilai[] = []
-    if (kategoriIds.length) {
-      const { data, error } = await admin
-        .from('progress')
-        .select('kategori_id, tanggal, absen, custom_values')
-        .eq('santri_id', santriId)
-        .in('kategori_id', kategoriIds)
-        .gte('tanggal', mulai)
-        .lte('tanggal', selesai)
-      if (error) throw new Error(error.message)
-      progres = (data ?? []) as ProgresNilai[]
-    }
-    for (const b of config.baris[jenis]) {
-      const sumber = mapping[b.key] ?? []
-      const { nilai, jumlahData } = rataRataKajian(progres, sumber, mulai, selesai)
-      out.push({
-        baris_key: b.key,
-        kolom: 'nilai',
-        nilai_otomatis: nilai,
-        sumber: sumber.length ? { mulai, selesai, jumlahData, kategori: sumber } : null,
-      })
-    }
-  }
-
-  // 2. Ketidakhadiran (formal)
-  if (jenis === 'formal') {
-    const { data, error } = await admin
-      .from('kehadiran')
-      .select('tanggal, status')
-      .eq('santri_id', santriId)
-      .eq('institusi_id', institusiId)
-      .gte('tanggal', mulai)
-      .lte('tanggal', selesai)
-    if (error) throw new Error(error.message)
-    const rows = (data ?? []) as { tanggal: string; status: string }[]
-    const a = hitungAbsensi(rows, mulai, selesai)
-    // Tanpa catatan kehadiran sama sekali → kosong (bukan 0 karangan).
-    const v = (n: number) => (a.jumlahData ? n : null)
-    const src = { mulai, selesai, jumlahData: a.jumlahData }
-    out.push({ baris_key: 'absen_sakit', kolom: 'nilai', nilai_otomatis: v(a.sakit), sumber: src })
-    out.push({ baris_key: 'absen_izin', kolom: 'nilai', nilai_otomatis: v(a.izin), sumber: src })
-    out.push({ baris_key: 'absen_alpha', kolom: 'nilai', nilai_otomatis: v(a.alpha), sumber: src })
-  }
-
-  // 3. Hafalan (ma'had) — kumulatif sampai akhir rentang
-  if (jenis === 'mahad') {
-    let q = admin
-      .from('progress')
-      .select('tanggal, jenis_setoran, halaman_mulai, halaman_selesai')
-      .eq('santri_id', santriId)
-      .lte('tanggal', selesai)
-      .not('halaman_selesai', 'is', null)
-    if (config.kategoriHafalan.length) q = q.in('kategori_id', config.kategoriHafalan)
-    const { data, error } = await q
-    if (error) throw new Error(error.message)
-    const h = hitungHafalan((data ?? []) as ProgresHafalan[], selesai)
-    const src = h ? { sampai: selesai, jumlahData: h.jumlahData } : null
-    out.push({ baris_key: 'hafalan_juz', kolom: 'nilai', nilai_otomatis: h?.juz ?? null, sumber: src })
-    out.push({ baris_key: 'hafalan_halaman', kolom: 'nilai', nilai_otomatis: h?.halaman ?? null, sumber: src })
-    out.push({ baris_key: 'lanjut_halaman', kolom: 'nilai', nilai_otomatis: h?.lanjutHalaman ?? null, sumber: src })
-    out.push({ baris_key: 'lanjut_juz', kolom: 'nilai', nilai_otomatis: h?.lanjutJuz ?? null, sumber: src })
-  }
-  return out
-}
-
 async function tarikSatu(institusiId: number, raporId: string) {
-  const { admin, rapor } = await ambilRaporBoleh(institusiId, raporId)
-  if (rapor.jenis_dokumen === 'perkembangan') {
-    return { diisi: 0, kosong: 0, catatan: 'Laporan perkembangan diisi manual oleh pembimbing.' }
-  }
-  const [{ data: periode }, config] = await Promise.all([
-    admin
-      .from('rapor_periode')
-      .select('id, tahun_ajaran, semester, tanggal_mulai, tanggal_selesai, tanggal_uts')
-      .eq('id', rapor.periode_id)
-      .single(),
-    muatConfig(institusiId),
-  ])
-  if (!periode) throw new Error('Periode rapor tidak ditemukan.')
-
-  const baris = await hitungOtomatis(
-    institusiId,
-    rapor.santri_id as string,
-    rapor.jenis_dokumen as JenisDokumen,
-    rapor.jenis_penilaian as JenisPenilaian,
-    periode as Periode,
-    config
-  )
-  // Upsert HANYA kolom otomatis: baris yang sudah ada mempertahankan
-  // nilai_manual dkk; baris baru dibuat dengan kolom manual kosong.
-  const now = new Date().toISOString()
-  const { error } = await admin.from('rapor_nilai').upsert(
-    baris.map((b) => ({ rapor_id: raporId, ...b, updated_at: now })),
-    { onConflict: 'rapor_id,baris_key,kolom' }
-  )
-  if (error) throw new Error(error.message)
-  await admin.from('rapor').update({ ditarik_pada: now, updated_at: now }).eq('id', raporId)
-  const diisi = baris.filter((b) => b.nilai_otomatis !== null).length
-  return { diisi, kosong: baris.length - diisi, catatan: '' }
+  const { rapor } = await ambilRaporBoleh(institusiId, raporId)
+  return sinkronRapor(institusiId, {
+    id: rapor.id as string,
+    santri_id: rapor.santri_id as string,
+    periode_id: rapor.periode_id as number,
+    jenis_dokumen: rapor.jenis_dokumen as string,
+    jenis_penilaian: rapor.jenis_penilaian as string,
+    status: rapor.status as string,
+  })
 }
 
 export async function tarikNilai(institusiId: number, raporId: string) {
@@ -417,7 +300,7 @@ export async function simpanSel(institusiId: number, raporId: string, perubahan:
     // Satu upsert per sel, berisi HANYA kolom yang berubah, supaya kolom
     // lain (terutama nilai_otomatis) tidak ikut tertimpa null.
     for (const p of perubahan) {
-      if (!p.baris_key || !['nilai', 'uts'].includes(p.kolom)) throw new Error('Sel tidak valid.')
+      if (!p.baris_key || !['nilai', 'uts', ...KOLOM_ABSEN].includes(p.kolom)) throw new Error('Sel tidak valid.')
       const row: Record<string, unknown> = { rapor_id: raporId, baris_key: p.baris_key, kolom: p.kolom, updated_at: now }
       if ('nilai_manual' in p) {
         const n = p.nilai_manual

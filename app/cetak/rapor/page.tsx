@@ -7,11 +7,15 @@
 // PDF"): teks asli, tajam, dan huruf Arab tersambung dengan benar.
 //
 // URL: /cetak/rapor?i=<institusiId>&ids=<raporId,raporId,...>
+//
+// Rapor DRAF diperbarui dulu dari data guru (sama seperti editor),
+// supaya yang tercetak = angka terbaru. Rapor final tidak disentuh.
 // ============================================================
 
 import { bolehSantri, cekAkses, muatConfig, muatRapor, peringkatMahad } from '@/lib/rapor/server'
 import DokumenRapor, { GAYA_RAPOR } from '@/app/institusi/[id]/rapor/dokumen-rapor'
 import { fontArab } from '@/app/institusi/[id]/rapor/font-arab'
+import { sinkronRapor } from '@/lib/rapor/sinkron'
 import TombolCetak from './tombol-cetak'
 
 export const metadata = { title: 'Cetak rapor' }
@@ -47,6 +51,34 @@ export default async function CetakRaporPage({
   }
 
   const config = await muatConfig(institusiId)
+
+  // Sinkron draf (5 sekaligus supaya tidak membebani database).
+  const perluSinkron = items.filter((i) => i.rapor.status === 'draft' && i.rapor.jenis_dokumen !== 'perkembangan')
+  let gagalSinkron = 0
+  for (let x = 0; x < perluSinkron.length; x += 5) {
+    const hasil = await Promise.allSettled(
+      perluSinkron.slice(x, x + 5).map((i) =>
+        sinkronRapor(
+          institusiId,
+          {
+            id: i.rapor.id,
+            santri_id: i.santri.id,
+            periode_id: i.periode.id,
+            jenis_dokumen: i.rapor.jenis_dokumen,
+            jenis_penilaian: i.rapor.jenis_penilaian,
+            status: i.rapor.status,
+          },
+          config
+        )
+      )
+    )
+    gagalSinkron += hasil.filter((h) => h.status === 'rejected').length
+  }
+  if (perluSinkron.length) {
+    const segar = new Map((await muatRapor(perluSinkron.map((i) => i.rapor.id))).map((i) => [i.rapor.id, i]))
+    items = items.map((i) => segar.get(i.rapor.id) ?? i)
+  }
+
   // Peringkat Ma'had per (periode, penilaian).
   const peringkat = new Map<string, { peringkat: number; dari: number }>()
   const grupMahad = new Set(
@@ -79,7 +111,8 @@ export default async function CetakRaporPage({
         }}
       >
         <span>
-          {items.length} rapor{draf ? ` · ${draf} masih draf (ditandai "DRAF")` : ''}. Di dialog cetak pilih
+          {items.length} rapor{draf ? ` · ${draf} masih draf (ditandai "DRAF")` : ''}
+          {gagalSinkron ? ` · ${gagalSinkron} gagal diperbarui (pakai angka terakhir)` : ''}. Di dialog cetak pilih
           &ldquo;Simpan sebagai PDF&rdquo;, kertas A4, margin &ldquo;Tidak ada&rdquo;.
         </span>
         <TombolCetak />
