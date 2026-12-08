@@ -101,6 +101,8 @@ export function menuInstitusi(opts: { institusiId: number; isAdmin: boolean; ist
           anak: [
             { label: 'Daftar rapor', href: `${base}/rapor` },
             { label: 'Absen mapel', href: `${base}/rapor/absen` },
+            { label: 'Deskripsi kelas', href: `${base}/rapor/deskripsi` },
+            { label: 'Template deskripsi', href: `${base}/rapor/template` },
             { label: 'Pengaturan rapor', href: `${base}/rapor/pengaturan` },
           ],
         }
@@ -111,6 +113,8 @@ export function menuInstitusi(opts: { institusiId: number; isAdmin: boolean; ist
           anak: [
             { label: 'Daftar rapor', href: `${base}/rapor` },
             { label: 'Absen mapel', href: `${base}/rapor/absen` },
+            { label: 'Deskripsi kelas', href: `${base}/rapor/deskripsi` },
+            { label: 'Template deskripsi', href: `${base}/rapor/template` },
           ],
         }
   )

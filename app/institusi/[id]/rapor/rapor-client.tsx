@@ -112,6 +112,17 @@ export default function RaporClient(p: Props) {
             <Link href={`/institusi/${p.institusiId}/rapor/absen`} className={btnGaris}>
               Absen mapel
             </Link>
+            <Link
+              href={`/institusi/${p.institusiId}/rapor/deskripsi?${new URLSearchParams({
+                ...(p.periodeId ? { periode: String(p.periodeId) } : {}),
+                jenis: p.jenis,
+                penilaian: p.penilaian,
+                ...(p.kelas !== null ? { kelas: p.kelas } : {}),
+              }).toString()}`}
+              className={btnGaris}
+            >
+              Deskripsi kelas
+            </Link>
             {p.isAdmin && (
               <Link href={`/institusi/${p.institusiId}/rapor/pengaturan`} className={btnGaris}>
                 Pengaturan rapor

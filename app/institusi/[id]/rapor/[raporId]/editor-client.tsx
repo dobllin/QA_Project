@@ -25,6 +25,7 @@ import {
   type RaporConfig,
 } from '@/lib/rapor/template'
 import { KOLOM_ABSEN, cariPredikat, formatNilai, nilaiEfektif, teksCapaian } from '@/lib/rapor/hitung'
+import { konteksBaris, teksTemplate } from '@/lib/rapor/deskripsi'
 import DokumenRapor, { GAYA_RAPOR } from '../dokumen-rapor'
 import PageHeader from '@/app/components/shell/page-header'
 import { fontArab } from '../font-arab'
@@ -323,6 +324,10 @@ export default function EditorClient(props: Props) {
                   const nilai = nilaiEfektif(s) ?? (jenis === 'mahad' ? nilaiEfektif(ambil(b.key, 'uts')) : null)
                   const t = cariPredikat(nilai, skala)
                   const ketAuto = jenis === 'mahad' ? t?.label ?? '' : teksCapaian(t)
+                  const ketTpl = teksTemplate(
+                    s,
+                    konteksBaris({ nama: santri.nama, periode: item.periode, label: b.label, kitab: b.kitab, nilai, predikat: t?.label })
+                  )
                   return (
                     <tr key={b.key} className="border-b border-line/60 last:border-0 align-top">
                       <td className="px-3 py-2 text-ink-500">{b.no}</td>
@@ -370,9 +375,10 @@ export default function EditorClient(props: Props) {
                           rows={jenis === 'formal' ? 2 : 1}
                           className={`${inputCls} resize-y ${s.keterangan_manual ? 'border-copper-500 bg-copper-500/10' : ''}`}
                           value={s.keterangan_manual ?? ''}
-                          placeholder={ketAuto || 'Otomatis dari nilai'}
+                          placeholder={ketTpl || ketAuto || 'Otomatis dari nilai'}
                           onChange={(e) => setField(b.key, 'nilai', { keterangan_manual: e.target.value })}
                         />
+                        <ChipTemplate s={s} />
                       </td>
                     </tr>
                   )
@@ -431,8 +437,18 @@ export default function EditorClient(props: Props) {
                           disabled={final}
                           className={inputCls}
                           value={s.catatan ?? ''}
+                          placeholder={teksTemplate(
+                            s,
+                            konteksBaris({
+                              nama: santri.nama,
+                              periode: item.periode,
+                              label: b.label,
+                              predikat: PILIHAN_PERKEMBANGAN.find((p) => p.value === s.pilihan)?.label,
+                            })
+                          )}
                           onChange={(e) => setField(b.key, 'nilai', { catatan: e.target.value })}
                         />
+                        <ChipTemplate s={s} manual={!!s.catatan} />
                       </td>
                     </tr>
                   )
@@ -832,6 +848,18 @@ export default function EditorClient(props: Props) {
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Penanda template deskripsi di bawah isian (dari halaman Deskripsi kelas). */
+function ChipTemplate({ s, manual }: { s: NilaiRow; manual?: boolean }) {
+  if (!s.template_id || !s.template_nama) return null
+  const diedit = manual ?? !!s.keterangan_manual
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px]">
+      <span className="px-2 py-0.5 rounded-full bg-forest-700/10 text-forest-800">Template: {s.template_nama}</span>
+      {diedit && <span className="px-2 py-0.5 rounded-full bg-copper-500/15 text-copper-600">diedit manual</span>}
     </div>
   )
 }

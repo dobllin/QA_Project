@@ -19,6 +19,7 @@ import {
   type RaporConfig,
 } from '@/lib/rapor/template'
 import { KOLOM_ABSEN, cariPredikat, formatNilai, nilaiEfektif, ringkasanNilai, teksCapaian } from '@/lib/rapor/hitung'
+import { konteksBaris, teksDeskripsi } from '@/lib/rapor/deskripsi'
 
 export type DokumenProps = {
   item: RaporLengkap
@@ -262,7 +263,16 @@ function DokumenMahad({ item, config, peringkat, jumlahPeringkat }: DokumenProps
         <td className="rp-c">{s?.predikat_manual || t?.huruf || ''}</td>
         <td className="rp-c">{formatNilai(nu)}</td>
         <td className="rp-c">{formatNilai(nr)}</td>
-        <td className="rp-c">{s?.keterangan_manual || t?.label || ''}</td>
+        {(() => {
+          const ket = teksDeskripsi(
+            s,
+            'mahad',
+            konteksBaris({ nama: item.santri.nama, periode: item.periode, label: b.label, kitab: b.kitab, nilai: nr ?? nu, predikat: t?.label }),
+            t?.label ?? ''
+          )
+          // Kalimat panjang (template/manual) rata kiri & kecil; label predikat tetap di tengah.
+          return <td className={ket.length > 24 ? 'rp-kecil' : 'rp-c'}>{ket}</td>
+        })()}
       </tr>
     )
   }
@@ -380,7 +390,14 @@ function DokumenFormal({ item, config }: DokumenProps) {
                   <td className="rp-c">{b.no}</td>
                   <td>{b.label}</td>
                   <td className="rp-c">{formatNilai(n)}</td>
-                  <td className="rp-kecil">{s?.keterangan_manual || teksCapaian(t)}</td>
+                  <td className="rp-kecil">
+                    {teksDeskripsi(
+                      s,
+                      'formal',
+                      konteksBaris({ nama: item.santri.nama, periode: item.periode, label: b.label, nilai: n, predikat: t?.label }),
+                      teksCapaian(t)
+                    )}
+                  </td>
                 </tr>
               )
             })}
@@ -549,7 +566,18 @@ function DokumenPerkembangan({ item, config }: DokumenProps) {
                       {s?.pilihan === p.value ? '✓' : ''}
                     </td>
                   ))}
-                  <td className="rp-kecil">{s?.catatan ?? ''}</td>
+                  <td className="rp-kecil">
+                    {teksDeskripsi(
+                      s,
+                      'perkembangan',
+                      konteksBaris({
+                        nama: item.santri.nama,
+                        periode: item.periode,
+                        label: b.label,
+                        predikat: PILIHAN_PERKEMBANGAN.find((p) => p.value === s?.pilihan)?.label,
+                      })
+                    )}
+                  </td>
                 </tr>
               )
             })

@@ -128,6 +128,11 @@ export type NilaiRow = {
   pilihan: string | null
   catatan: string | null
   sumber: Record<string, unknown> | null
+  /** Template deskripsi yang dipakai sel ini (null = tanpa template). */
+  template_id?: number | null
+  template_teks?: string | null
+  template_nama?: string | null
+  template_kategori?: string | null
 }
 
 export type RaporLengkap = {
@@ -159,6 +164,35 @@ export type RaporLengkap = {
 const KOLOM_NILAI =
   'baris_key, kolom, nilai_otomatis, nilai_manual, predikat_manual, keterangan_manual, pilihan, catatan, sumber'
 
+/**
+ * rapor_nilai + template deskripsinya. Kolom template_id baru ada setelah
+ * supabase/rapor-template.sql dijalankan; sebelum itu tetap jalan tanpa template.
+ */
+async function muatNilaiDenganTemplate(raporIds: string[]) {
+  const admin = createAdminClient()
+  const denganTpl = await admin
+    .from('rapor_nilai')
+    .select('rapor_id, template_id, ' + KOLOM_NILAI)
+    .in('rapor_id', raporIds)
+  if (denganTpl.error) {
+    return admin.from('rapor_nilai').select('rapor_id, ' + KOLOM_NILAI).in('rapor_id', raporIds)
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (denganTpl.data ?? []) as any[]
+  const tplIds = Array.from(new Set(rows.map((r) => r.template_id).filter((x) => x !== null && x !== undefined)))
+  if (tplIds.length) {
+    const { data: tpl } = await admin.from('rapor_template').select('id, nama, kategori, teks').in('id', tplIds)
+    const map = new Map((tpl ?? []).map((t) => [t.id as number, t]))
+    for (const r of rows) {
+      const t = r.template_id !== null ? map.get(r.template_id) : undefined
+      r.template_teks = (t?.teks as string) ?? null
+      r.template_nama = (t?.nama as string) ?? null
+      r.template_kategori = (t?.kategori as string) ?? null
+    }
+  }
+  return { data: rows, error: null }
+}
+
 /** Muat banyak rapor sekaligus (editor & cetak massal). Akses dicek pemanggil. */
 export async function muatRapor(raporIds: string[]): Promise<RaporLengkap[]> {
   if (!raporIds.length) return []
@@ -184,7 +218,7 @@ export async function muatRapor(raporIds: string[]): Promise<RaporLengkap[]> {
       .from('rapor_periode')
       .select('id, tahun_ajaran, semester, tanggal_mulai, tanggal_selesai, tanggal_uts')
       .in('id', periodeIds),
-    admin.from('rapor_nilai').select('rapor_id, ' + KOLOM_NILAI).in('rapor_id', raporIds),
+    muatNilaiDenganTemplate(raporIds),
   ])
   const sMap = new Map((santri ?? []).map((s) => [s.id as string, s]))
   const pMap = new Map((periode ?? []).map((p) => [p.id as number, p]))

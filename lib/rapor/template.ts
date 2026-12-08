@@ -8,6 +8,8 @@
 // skala predikat di tempat lain — ambil dari config.
 // ============================================================
 
+import { SARAN_DEFAULT, type BatasSaran } from './deskripsi'
+
 export type JenisDokumen = 'perkembangan' | 'formal' | 'mahad'
 export type JenisPenilaian = 'uts' | 'uas'
 
@@ -187,6 +189,8 @@ export type RaporConfig = {
   mapping: Record<JenisDokumen, Record<string, SumberMapping[]>>
   /** Kategori yang dihitung untuk grade hafalan (dokumen Ma'had). Kosong = semua kategori. */
   kategoriHafalan: number[]
+  /** Batas nilai untuk SARAN kategori template deskripsi (tidak pernah diterapkan otomatis). */
+  saranTemplate: BatasSaran[]
 }
 
 export const CONFIG_DEFAULT: RaporConfig = {
@@ -208,6 +212,7 @@ export const CONFIG_DEFAULT: RaporConfig = {
   baris: { mahad: BARIS_MAHAD, formal: BARIS_FORMAL, perkembangan: BARIS_PERKEMBANGAN },
   mapping: { mahad: {}, formal: {}, perkembangan: {} },
   kategoriHafalan: [],
+  saranTemplate: SARAN_DEFAULT,
 }
 
 /** Gabungkan config tersimpan di atas default (field kosong pakai default). */
@@ -231,5 +236,8 @@ export function gabungConfig(raw: unknown): RaporConfig {
       perkembangan: c.mapping?.perkembangan ?? {},
     },
     kategoriHafalan: Array.isArray(c.kategoriHafalan) ? c.kategoriHafalan : [],
+    saranTemplate: arr<BatasSaran>(c.saranTemplate, SARAN_DEFAULT).filter(
+      (b) => b && typeof b.kategori === 'string' && Number.isFinite(Number(b.min))
+    ),
   }
 }
