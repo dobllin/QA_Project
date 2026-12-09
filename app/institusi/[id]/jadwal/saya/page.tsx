@@ -11,16 +11,20 @@ import { createAdminClient } from '@/utils/supabase/admin'
 import {
   cekAksesJadwal,
   daftarJadwal,
+  detailBadal,
+  hariIniIso,
+  muatBadal,
   muatIsiJadwal,
+  muatPengajar,
   muatPengaturan,
   pertemuanMingguIni,
   pilihanTahunAjaran,
   type AksesJadwal,
 } from '@/lib/jadwal/server'
-import { KELOMPOK, tahunAjaranSekarang } from '@/lib/jadwal/inti'
+import { KELOMPOK, hariIso, seninIso, tahunAjaranSekarang, tambahHari } from '@/lib/jadwal/inti'
 import PageHeader from '@/app/components/shell/page-header'
 import { BelumSiap } from '../pemilih'
-import SayaClient, { type SesiSaya } from './saya-client'
+import SayaClient, { type BadalSaya, type SesiSaya } from './saya-client'
 
 export default async function JadwalSayaPage({
   params,
@@ -110,6 +114,39 @@ export default async function JadwalSayaPage({
     }
   }
 
+  // Badal: dari Senin minggu ini sampai 30 hari ke depan.
+  const hariIni = hariIniIso()
+  const senin = seninIso(hariIni)
+  const akhirMinggu = tambahHari(senin, 6)
+  const badalMasuk: BadalSaya[] = []
+  const badalKeluar: BadalSaya[] = []
+  if (pengajarId) {
+    const [mentah, semuaPengajar] = await Promise.all([
+      muatBadal({ institusiId, pengajarId, dari: senin, sampai: tambahHari(hariIni, 30) }),
+      muatPengajar(institusiId),
+    ])
+    const nama = new Map(semuaPengajar.map((x) => [x.id, x.nama]))
+    for (const b of await detailBadal(mentah ?? [])) {
+      if (b.tahunAjaran !== ta) continue
+      const item: BadalSaya = {
+        id: b.id,
+        kunci: b.selId ? `sel-${b.selId}` : `pt-${b.pertemuanId}`,
+        tanggal: b.tanggal,
+        hari: hariIso(b.tanggal),
+        mulai: b.mulai,
+        selesai: b.selesai,
+        judul: b.judul,
+        konteks: b.konteks,
+        alasan: b.alasan,
+        asli: nama.get(b.pengajarAsliId ?? 0) ?? '—',
+        pengganti: nama.get(b.penggantiId) ?? '—',
+        mingguIni: b.tanggal <= akhirMinggu,
+      }
+      if (b.penggantiId === pengajarId) badalMasuk.push(item)
+      else if (b.pengajarAsliId === pengajarId) badalKeluar.push(item)
+    }
+  }
+
   return (
     <SayaClient
       institusiId={institusiId}
@@ -119,6 +156,8 @@ export default async function JadwalSayaPage({
       taList={taList.includes(ta) ? taList : [ta, ...taList]}
       sesi={sesi}
       infoMinggu={infoMinggu}
+      badalMasuk={badalMasuk}
+      badalKeluar={badalKeluar}
     />
   )
 }

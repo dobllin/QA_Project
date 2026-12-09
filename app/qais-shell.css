@@ -972,3 +972,21 @@ button.qj-kartu { cursor: pointer; }
   .qj-masuk { animation: none !important; }
   .qj-wrap { scroll-behavior: auto; }
 }
+
+/* ---------- Jadwal: badal (pengganti sementara) ---------- */
+.qj-badal {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fbf1d9;
+  color: #6b4a0e;
+  font-size: 11px;
+  line-height: 1.5;
+  box-shadow: inset 0 0 0 1px rgba(184, 134, 40, 0.45);
+  width: fit-content;
+}
+.qj-badal b { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 10px; }
+.qj-dicoret { text-decoration: line-through; text-decoration-color: rgba(107, 74, 14, 0.6); opacity: 0.75; }

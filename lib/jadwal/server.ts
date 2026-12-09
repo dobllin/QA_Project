@@ -6,8 +6,8 @@
 //
 // HAK AKSES
 //  - super admin & admin institusi : lihat + edit semua
-//  - ustadz / ustadzah             : lihat; edit hanya bila id-nya ada di
-//                                    jadwal_pengaturan.editor_ids
+//  - ustadz / ustadzah             : lihat + edit (hapus jadwal, hapus
+//                                    pengajar & aturan tetap admin)
 //  - selain itu                    : ditolak
 // Tabel jadwal_* dibaca lewat service role (RLS tanpa policy), jadi
 // SEMUA akses wajib lewat cekAksesJadwal() dulu.
@@ -38,6 +38,10 @@ import {
   type Slot,
   rentangJam,
   namaHari,
+  hariIso,
+  keMenit,
+  mingguKeIso,
+  type Badal,
 } from './inti'
 
 export type AksesJadwal = {
@@ -422,4 +426,144 @@ export function bacaPilihan(sp: { ta?: string; k?: string }, daftar: RingkasJadw
     ta = milik.some((d) => d.tahun_ajaran === kini) || !milik.length ? kini : milik[0].tahun_ajaran
   }
   return { ta, kelompok }
+}
+
+// ---------- Badal (guru pengganti sementara) ----------
+/** Tanggal hari ini menurut WIB (server Vercel berjalan di UTC). */
+export function hariIniIso() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+}
+
+export type BadalPenuh = Badal & { jadwalId: number; dibuatOleh: string | null; dibuat: string }
+
+/** null = tabel jadwal_badal belum dibuat (SQL belum dijalankan). */
+export async function muatBadal(f: {
+  institusiId: number
+  jadwalId?: number
+  dari?: string
+  sampai?: string
+  pengajarId?: number
+}): Promise<BadalPenuh[] | null> {
+  let q = createAdminClient()
+    .from('jadwal_badal')
+    .select('id, jadwal_id, tanggal, sel_id, pertemuan_id, pengajar_asli_id, pengganti_id, alasan, dibuat_oleh, created_at')
+    .eq('institusi_id', f.institusiId)
+  if (f.jadwalId) q = q.eq('jadwal_id', f.jadwalId)
+  if (f.dari) q = q.gte('tanggal', f.dari)
+  if (f.sampai) q = q.lte('tanggal', f.sampai)
+  if (f.pengajarId) q = q.or(`pengganti_id.eq.${f.pengajarId},pengajar_asli_id.eq.${f.pengajarId}`)
+  const { data, error } = await q.order('tanggal').order('id')
+  if (error) return null
+  return (data ?? []).map((r) => ({
+    id: r.id as number,
+    jadwalId: r.jadwal_id as number,
+    tanggal: r.tanggal as string,
+    selId: (r.sel_id as number) ?? null,
+    pertemuanId: (r.pertemuan_id as number) ?? null,
+    pengajarAsliId: (r.pengajar_asli_id as number) ?? null,
+    penggantiId: r.pengganti_id as number,
+    alasan: (r.alasan as string) ?? '',
+    dibuatOleh: (r.dibuat_oleh as string) ?? null,
+    dibuat: r.created_at as string,
+  }))
+}
+
+export type BadalDetail = BadalPenuh & {
+  kelompok: Kelompok
+  tahunAjaran: string
+  mulai: string
+  selesai: string
+  judul: string
+  konteks: string
+}
+
+/** Lengkapi badal dengan jam, judul sesi, dan konteks (kelompok · jenjang). */
+export async function detailBadal(list: BadalPenuh[]): Promise<BadalDetail[]> {
+  const admin = createAdminClient()
+  const jadwalIds = [...new Set(list.map((b) => b.jadwalId))]
+  const isiMap = new Map<number, IsiJadwal>()
+  for (const id of jadwalIds) {
+    const isi = await muatIsiJadwal(id)
+    if (isi) isiMap.set(id, isi)
+  }
+  const ptIds = list.map((b) => b.pertemuanId).filter((x): x is number => !!x)
+  const pt = ptIds.length
+    ? (await admin.from('jadwal_pertemuan').select('id, pola_id, jenjang_id, mapel_id').in('id', ptIds)).data ?? []
+    : []
+  const ptMap = new Map(pt.map((x) => [x.id as number, x]))
+  const out: BadalDetail[] = []
+  for (const b of list) {
+    const isi = isiMap.get(b.jadwalId)
+    if (!isi) continue
+    const kel = KELOMPOK.find((k) => k.value === isi.info.kelompok)?.label ?? ''
+    const jenjang = new Map(isi.jenjang.map((j) => [j.id, j.nama]))
+    let mulai = ''
+    let selesai = ''
+    let judul = 'Sesi'
+    let konteks = kel
+    if (b.selId) {
+      const sel = isi.sel.find((x) => x.id === b.selId)
+      const sl = sel ? isi.slot.find((x) => x.id === sel.slotId) : undefined
+      if (!sel || !sl) continue
+      mulai = sl.mulai
+      selesai = sl.selesai
+      judul = sel.kegiatan || sl.judul || 'Sesi'
+      konteks = `${kel} · ${sel.jenjangId ? jenjang.get(sel.jenjangId) ?? '' : 'Semua jenjang'}`
+    } else if (b.pertemuanId) {
+      const p = ptMap.get(b.pertemuanId)
+      const pola = p ? isi.pola.find((x) => x.id === p.pola_id) : undefined
+      if (!p || !pola) continue
+      mulai = pola.mulai
+      selesai = pola.selesai
+      judul = `Mapel umum: ${isi.mapel.find((m) => m.id === p.mapel_id)?.nama ?? '—'}`
+      konteks = `${kel} · ${jenjang.get(p.jenjang_id as number) ?? ''}`
+    }
+    out.push({ ...b, kelompok: isi.info.kelompok, tahunAjaran: isi.info.tahun_ajaran, mulai, selesai, judul, konteks })
+  }
+  return out
+}
+
+/**
+ * Peringatan bila pengganti sudah punya sesi lain di jam yang sama pada
+ * tanggal itu: sesi tetap mingguan miliknya (kecuali yang sedang dia
+ * badalkan ke orang lain), giliran mapel umum di minggu itu, dan badal
+ * lain yang dia ambil di tanggal yang sama.
+ */
+export async function bentrokBadal(
+  institusiId: number,
+  tahunAjaran: string,
+  b: { tanggal: string; penggantiId: number; mulai: string; selesai: string; kecualiBadalId?: number }
+): Promise<string[]> {
+  const hari = hariIso(b.tanggal)
+  const [sesi, badalHari, jadwal] = await Promise.all([
+    kumpulSesi(institusiId, tahunAjaran),
+    muatBadal({ institusiId, dari: b.tanggal, sampai: b.tanggal }),
+    createAdminClient().from('jadwal').select('id, mulai_sem1, mulai_sem2').eq('institusi_id', institusiId).eq('tahun_ajaran', tahunAjaran),
+  ])
+  const lain = (badalHari ?? []).filter((x) => x.id !== b.kecualiBadalId)
+  const keluar = new Set(
+    lain.filter((x) => x.pengajarAsliId === b.penggantiId).map((x) => (x.selId ? `sel-${x.selId}` : `pt-${x.pertemuanId}`))
+  )
+  // minggu berjalan (semester-minggu) per jadwal pada tanggal itu
+  const mingguBerlaku = new Set<string>()
+  for (const j of jadwal.data ?? []) {
+    for (const [sem, mulai] of [[1, j.mulai_sem1], [2, j.mulai_sem2]] as const) {
+      const m = mingguKeIso((mulai as string) ?? null, b.tanggal)
+      if (m) mingguBerlaku.add(`${sem}-${m}`)
+    }
+  }
+  const a1 = keMenit(b.mulai)
+  const a2 = keMenit(b.selesai)
+  const hasil: string[] = []
+  for (const s of sesi) {
+    if (s.pengajarId !== b.penggantiId || s.hari !== hari || keluar.has(s.kunci)) continue
+    if (s.minggu && !mingguBerlaku.has(s.minggu)) continue
+    if (a1 < keMenit(s.selesai) && keMenit(s.mulai) < a2) hasil.push(`Pengganti sudah punya sesi: ${s.label}`)
+  }
+  const detail = await detailBadal(lain.filter((x) => x.penggantiId === b.penggantiId))
+  for (const d of detail) {
+    if (a1 < keMenit(d.selesai) && keMenit(d.mulai) < a2)
+      hasil.push(`Pengganti sudah membadal di jam itu: ${d.judul} (${d.konteks}, ${rentangJam(d.mulai, d.selesai)})`)
+  }
+  return hasil
 }

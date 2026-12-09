@@ -12,6 +12,8 @@ import {
   bentrokTahunAjaran,
   cekAksesJadwal,
   daftarJadwal,
+  hariIniIso,
+  muatBadal,
   muatIsiJadwal,
   muatPengajar,
   muatPengaturan,
@@ -19,7 +21,7 @@ import {
   pilihanTahunAjaran,
   type AksesJadwal,
 } from '@/lib/jadwal/server'
-import { tahunAjaranSebelum } from '@/lib/jadwal/inti'
+import { seninIso, tahunAjaranSebelum, tambahHari } from '@/lib/jadwal/inti'
 import PageHeader from '@/app/components/shell/page-header'
 import { BelumSiap } from './pemilih'
 import JadwalClient from './jadwal-client'
@@ -61,6 +63,11 @@ export default async function JadwalPage({
     ? await Promise.all([pertemuanMingguIni(isi.info, pengaturan.mingguPerSemester), bentrokTahunAjaran(institusiId, ta)])
     : [{ posisi: null, pertemuan: [] }, []]
 
+  // Badal minggu berjalan (Senin–Ahad, WIB). null = tabel badal belum dibuat.
+  const hariIni = hariIniIso()
+  const senin = seninIso(hariIni)
+  const badal = isi ? await muatBadal({ institusiId, jadwalId: isi.info.id, dari: senin, sampai: tambahHari(senin, 6) }) : []
+
   // Sumber "Salin dari tahun lalu": jadwal lain (utamakan tahun sebelumnya, kelompok sama).
   const sebelum = tahunAjaranSebelum(ta)
   const sumberSalin = daftar
@@ -87,6 +94,9 @@ export default async function JadwalPage({
       bentrok={bentrok}
       sumberSalin={sumberSalin}
       pertemuanPerMinggu={pengaturan.pertemuanPerMinggu}
+      hariIni={hariIni}
+      badal={badal ?? []}
+      badalSiap={badal !== null}
     />
   )
 }

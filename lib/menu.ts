@@ -130,6 +130,7 @@ export function menuInstitusi(opts: { institusiId: number; isAdmin: boolean; ist
           { label: 'Mapel umum', href: `${base}/jadwal/mapel` },
           { label: 'Pengajar', href: `${base}/jadwal/pengajar` },
           { label: 'Info & catatan', href: `${base}/jadwal/info` },
+          { label: 'Riwayat badal', href: `${base}/jadwal/badal` },
           { label: 'Jadwal saya', href: `${base}/jadwal/saya` },
         ]
       : [
@@ -138,6 +139,7 @@ export function menuInstitusi(opts: { institusiId: number; isAdmin: boolean; ist
           { label: 'Mapel umum', href: `${base}/jadwal/mapel` },
           { label: 'Pengajar', href: `${base}/jadwal/pengajar` },
           { label: 'Info & catatan', href: `${base}/jadwal/info` },
+          { label: 'Riwayat badal', href: `${base}/jadwal/badal` },
         ],
   })
   menu.push({ label: 'Target', href: `${base}/target`, ikon: 'target' })

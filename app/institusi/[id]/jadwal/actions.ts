@@ -23,7 +23,10 @@ import {
   cariBentrok,
   cekPertemuan,
   contohMapelUntuk,
+  hariIso,
+  isoValid,
   keMenit,
+  mingguKeIso,
   namaHari,
   rentangJam,
   saranRotasi,
@@ -37,6 +40,7 @@ import {
 import {
   cekAdminJadwal,
   cekEditJadwal,
+  bentrokBadal,
   jadwalMilik,
   kumpulSesi,
   muatPengajar,
@@ -744,6 +748,114 @@ export async function kosongkanPertemuan(institusiId: number, jenjangId: number,
     await cekEditJadwal(institusiId)
     await anakMilik(institusiId, 'jadwal_jenjang', jenjangId)
     cek(await db().from('jadwal_pertemuan').delete().eq('jenjang_id', jenjangId).eq('semester', semester))
+    segarkan(institusiId)
+    return {}
+  })
+}
+
+// ============================================================
+// BADAL (guru pengganti sementara per tanggal)
+// ============================================================
+
+/**
+ * Catat / ubah badal satu sesi pada satu tanggal. Sesi = sel jadwal tetap
+ * (selId) atau pertemuan mapel umum (pertemuanId). Jadwal tetap tidak
+ * berubah. Bentrok pengganti hanya peringatan.
+ */
+export async function simpanBadal(
+  institusiId: number,
+  input: { selId?: number | null; pertemuanId?: number | null; tanggal: string; penggantiId: number; alasan: string }
+) {
+  return jalan(async () => {
+    const akses = await cekEditJadwal(institusiId)
+    const tanggal = String(input.tanggal ?? '')
+    if (!isoValid(tanggal)) throw new Error('Tanggal tidak valid.')
+    if (!input.penggantiId) throw new Error('Pilih guru pengganti.')
+    await pengajarMilik(institusiId, input.penggantiId)
+    const alasan = teks(input.alasan, 200, 'Alasan')
+    const admin = db()
+
+    let jadwalId: number
+    let ta: string
+    let asli: number | null
+    let mulai: string
+    let selesai: string
+    if (input.selId) {
+      const sel = cek(await admin.from('jadwal_sel').select('id, slot_id, hari, pengajar_id').eq('id', input.selId).maybeSingle())
+      if (!sel) throw new Error('Sesi tidak ditemukan. Muat ulang halaman.')
+      const { row: slot, jadwal } = await anakMilik(institusiId, 'jadwal_slot', sel.slot_id as number)
+      if (!((slot.hari as number[]) ?? []).map(Number).includes(sel.hari as number)) throw new Error('Sesi ini tidak aktif di hari itu.')
+      if (hariIso(tanggal) !== sel.hari) throw new Error(`Tanggal harus hari ${namaHari(sel.hari as number)}.`)
+      jadwalId = slot.jadwal_id as number
+      ta = jadwal.tahun_ajaran as string
+      asli = (sel.pengajar_id as number) ?? null
+      mulai = String(slot.mulai).slice(0, 5)
+      selesai = String(slot.selesai).slice(0, 5)
+    } else if (input.pertemuanId) {
+      const { row: pt, jadwal } = await anakMilik(institusiId, 'jadwal_pertemuan', input.pertemuanId)
+      const [pola, info, mapel] = await Promise.all([
+        admin.from('jadwal_mapel_pola').select('hari, mulai, selesai').eq('id', pt.pola_id as number).maybeSingle(),
+        admin.from('jadwal').select('mulai_sem1, mulai_sem2').eq('id', pt.jadwal_id as number).single(),
+        pt.mapel_id
+          ? admin.from('jadwal_mapel').select('pengajar_id').eq('id', pt.mapel_id as number).maybeSingle()
+          : Promise.resolve({ data: null }),
+      ])
+      if (!pola.data) throw new Error('Pertemuan tidak ditemukan.')
+      if (hariIso(tanggal) !== pola.data.hari) throw new Error(`Tanggal harus hari ${namaHari(pola.data.hari as number)}.`)
+      const mulaiSem = (pt.semester === 1 ? info.data?.mulai_sem1 : info.data?.mulai_sem2) as string | null
+      if (!mulaiSem) throw new Error('Tanggal mulai semester belum diisi (Judul & semester), jadi badal mapel umum belum bisa dicatat.')
+      if (mingguKeIso(mulaiSem, tanggal) !== pt.minggu_ke)
+        throw new Error(`Tanggal itu bukan minggu ke-${pt.minggu_ke} semester ${pt.semester}.`)
+      jadwalId = pt.jadwal_id as number
+      ta = jadwal.tahun_ajaran as string
+      asli = (pt.pengajar_id as number) ?? ((mapel.data?.pengajar_id as number) ?? null)
+      mulai = String(pola.data.mulai).slice(0, 5)
+      selesai = String(pola.data.selesai).slice(0, 5)
+    } else {
+      throw new Error('Sesi tidak dipilih.')
+    }
+    if (!asli) throw new Error('Sesi ini belum punya pengajar, jadi tidak perlu badal. Isi pengajarnya saja.')
+    if (asli === input.penggantiId) throw new Error('Pengganti sama dengan pengajar aslinya.')
+
+    let q = admin.from('jadwal_badal').select('id').eq('tanggal', tanggal)
+    q = input.selId ? q.eq('sel_id', input.selId) : q.eq('pertemuan_id', input.pertemuanId!)
+    const ada = cek(await q.maybeSingle()) as { id: number } | null
+
+    const peringatan = await bentrokBadal(institusiId, ta, {
+      tanggal,
+      penggantiId: input.penggantiId,
+      mulai,
+      selesai,
+      kecualiBadalId: ada?.id,
+    })
+    const isi = { pengajar_asli_id: asli, pengganti_id: input.penggantiId, alasan }
+    if (ada) {
+      cek(await admin.from('jadwal_badal').update(isi).eq('id', ada.id))
+    } else {
+      cek(
+        await admin.from('jadwal_badal').insert({
+          ...isi,
+          institusi_id: institusiId,
+          jadwal_id: jadwalId,
+          tanggal,
+          sel_id: input.selId ?? null,
+          pertemuan_id: input.selId ? null : input.pertemuanId,
+          dibuat_oleh: akses.userId,
+        })
+      )
+    }
+    segarkan(institusiId)
+    return { peringatan }
+  })
+}
+
+export async function hapusBadal(institusiId: number, id: number) {
+  return jalan(async () => {
+    await cekEditJadwal(institusiId)
+    const admin = db()
+    const r = await admin.from('jadwal_badal').select('institusi_id').eq('id', id).maybeSingle()
+    if (!r.data || r.data.institusi_id !== institusiId) throw new Error('Badal tidak ditemukan.')
+    cek(await admin.from('jadwal_badal').delete().eq('id', id))
     segarkan(institusiId)
     return {}
   })

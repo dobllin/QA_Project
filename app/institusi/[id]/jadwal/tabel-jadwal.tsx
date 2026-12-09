@@ -22,7 +22,26 @@ export function NamaPengajar({ p, kecil = false }: { p: Pengajar | undefined; ke
   )
 }
 
-function IsiSelTabel({ s, pengajar, bisaEdit }: { s: SelTabel; pengajar?: Pengajar; bisaEdit: boolean }): ReactNode {
+/** Penanda badal: pengajar asli dicoret + nama pengganti. */
+export function TandaBadal({ pengganti }: { pengganti: Pengajar | undefined }) {
+  return (
+    <span className="qj-badal">
+      <b>Badal</b> {pengganti?.nama ?? 'pengganti'}
+    </span>
+  )
+}
+
+function IsiSelTabel({
+  s,
+  pengajar,
+  pengganti,
+  bisaEdit,
+}: {
+  s: SelTabel
+  pengajar?: Pengajar
+  pengganti?: Pengajar
+  bisaEdit: boolean
+}): ReactNode {
   if (s.jenis === 'libur') return <span aria-label="Tidak ada kegiatan">—</span>
   if (s.jenis === 'kosong')
     return bisaEdit ? (
@@ -33,7 +52,8 @@ function IsiSelTabel({ s, pengajar, bisaEdit }: { s: SelTabel; pengajar?: Pengaj
   return (
     <>
       {s.teks && <span>{s.teks}</span>}
-      {pengajar && <NamaPengajar p={pengajar} />}
+      {pengajar && (s.badal ? <s className="qj-dicoret"><NamaPengajar p={pengajar} /></s> : <NamaPengajar p={pengajar} />)}
+      {s.badal && <TandaBadal pengganti={pengganti} />}
     </>
   )
 }
@@ -127,6 +147,7 @@ export default function TabelJadwal({
               )}
               {b.sel.map((s) => {
                 const p = s.pengajarId ? pengajar.get(s.pengajarId) : undefined
+                const pg = s.badal ? pengajar.get(s.badal.penggantiId) : undefined
                 const w = p ? warnaDari(p.warna) : null
                 const kelas = `qj-sel ${
                   s.jenis === 'bersama'
@@ -146,17 +167,17 @@ export default function TabelJadwal({
                   s.colspan > 1 ? `${namaHari(s.hari)}–${namaHari(s.hari + s.colspan - 1)}` : namaHari(s.hari)
                 const ket = `${hariTeks} ${jam}${b.jenjang && s.rowspan === 1 ? `, ${b.jenjang.nama}` : ''}: ${
                   s.teks || (s.jenis === 'libur' ? 'tidak ada kegiatan' : 'belum diisi')
-                }${p ? `, pengajar ${p.nama}` : ''}`
+                }${p ? `, pengajar ${p.nama}` : ''}${s.badal ? `, minggu ini dibadal ${pg?.nama ?? ''}` : ''}`
                 const bisaEdit = !!onSel && s.jenis !== 'libur'
                 return (
                   <td key={`${s.hari}-${s.jenjangId ?? 'x'}`} colSpan={s.colspan} rowSpan={s.rowspan} className="qj-hari">
                     {bisaEdit ? (
                       <button type="button" className={kelas} style={gaya} onClick={() => onSel!(s)} aria-label={`Ubah ${ket}`}>
-                        <IsiSelTabel s={s} pengajar={p} bisaEdit />
+                        <IsiSelTabel s={s} pengajar={p} pengganti={pg} bisaEdit />
                       </button>
                     ) : (
                       <div className={kelas} style={gaya} tabIndex={onSel || s.jenis !== 'libur' ? 0 : -1} aria-label={ket}>
-                        <IsiSelTabel s={s} pengajar={p} bisaEdit={false} />
+                        <IsiSelTabel s={s} pengajar={p} pengganti={pg} bisaEdit={false} />
                       </div>
                     )}
                   </td>

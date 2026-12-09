@@ -214,6 +214,38 @@ export function posisiMinggu(
   return null
 }
 
+// ---------- Tanggal ISO (YYYY-MM-DD), dihitung tanpa zona waktu ----------
+const isoKeUtc = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return Date.UTC(y, m - 1, d)
+}
+const utcKeIso = (t: number) => new Date(t).toISOString().slice(0, 10)
+export const isoValid = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && utcKeIso(isoKeUtc(iso)) === iso
+export const tambahHari = (iso: string, n: number) => utcKeIso(isoKeUtc(iso) + n * 86400000)
+/** 1..7 (Senin=1, Ahad=7). */
+export const hariIso = (iso: string) => ((new Date(isoKeUtc(iso)).getUTCDay() + 6) % 7) + 1
+export const seninIso = (iso: string) => tambahHari(iso, -(hariIso(iso) - 1))
+/** Tanggal lokal perangkat → ISO. */
+export const isoDari = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** "Senin, 14 Des 2026" (atau tanpa nama hari). */
+export function labelTanggal(iso: string, denganHari = true) {
+  const t = new Date(isoKeUtc(iso)).toLocaleDateString('id-ID', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+  return denganHari ? `${namaHari(hariIso(iso))}, ${t}` : t
+}
+/** Minggu ke- semester untuk tanggal ISO. */
+export const mingguKeIso = (mulai: string | null, iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number)
+  return mingguKe(mulai, new Date(y, m - 1, d))
+}
+/** Tanggal sebuah hari (1..7) di minggu yang memuat `iso`. */
+export const tanggalHariDiMinggu = (iso: string, hari: number) => tambahHari(seninIso(iso), hari - 1)
+
 // ---------- Isian awal (bisa diedit semua) ----------
 export type ContohSlot = {
   tipe: TipeSlot
@@ -337,6 +369,17 @@ export type Pertemuan = {
   pengajarId: number | null
 }
 
+/** Guru pengganti sementara untuk satu sesi pada satu tanggal. */
+export type Badal = {
+  id: number
+  tanggal: string
+  selId: number | null
+  pertemuanId: number | null
+  pengajarAsliId: number | null
+  penggantiId: number
+  alasan: string
+}
+
 export type JenisSel = 'bersama' | 'istirahat' | 'jenjang' | 'mapel_umum' | 'libur' | 'kosong'
 
 export type IsiSel = {
@@ -347,6 +390,11 @@ export type IsiSel = {
   polaId?: number
   /** Ada baris jadwal_sel sendiri (bukan turunan judul/pola). */
   manual: boolean
+  /** Sumber sesi (untuk badal). */
+  selId?: number
+  pertemuanId?: number
+  /** Badal di minggu yang ditampilkan. */
+  badal?: Badal
 }
 
 export type SelTabel = IsiSel & {
@@ -375,6 +423,8 @@ export type DataJadwal = {
   /** Pertemuan minggu ini (untuk menampilkan mapel bergiliran). Opsional. */
   pertemuanMingguIni?: Pertemuan[]
   mapel?: Mapel[]
+  /** Badal minggu yang ditampilkan. Opsional. */
+  badal?: Badal[]
 }
 
 export const urutSlot = (a: Slot, b: Slot) => keMenit(a.mulai) - keMenit(b.mulai) || a.urutan - b.urutan || a.id - b.id
@@ -402,6 +452,8 @@ export function isiSel(
       pengajarId: b.pengajarId,
       manual: true,
       bersama: true,
+      selId: b.id,
+      badal: d.badal?.find((x) => x.selId === b.id),
     }
   }
   if (slot.tipe !== 'per_jenjang') {
@@ -416,7 +468,15 @@ export function isiSel(
   if (jenjangId === null) return { jenis: 'kosong', teks: '', pengajarId: null, manual: false, bersama: false }
   const s = idx.get(`${slot.id}|${hari}|${jenjangId}`)
   if (s && (s.kegiatan || s.pengajarId)) {
-    return { jenis: 'jenjang', teks: s.kegiatan, pengajarId: s.pengajarId, manual: true, bersama: false }
+    return {
+      jenis: 'jenjang',
+      teks: s.kegiatan,
+      pengajarId: s.pengajarId,
+      manual: true,
+      bersama: false,
+      selId: s.id,
+      badal: d.badal?.find((x) => x.selId === s.id),
+    }
   }
   const m1 = keMenit(slot.mulai)
   const m2 = keMenit(slot.selesai)
@@ -433,12 +493,16 @@ export function isiSel(
       polaId: pola.id,
       manual: false,
       bersama: false,
+      pertemuanId: pt?.id,
+      badal: pt ? d.badal?.find((x) => x.pertemuanId === pt.id) : undefined,
     }
   }
   return { jenis: 'kosong', teks: '', pengajarId: null, manual: false, bersama: false }
 }
 
 const samaIsi = (a: IsiSel, b: IsiSel) =>
+  !a.badal &&
+  !b.badal &&
   a.jenis === b.jenis && a.teks === b.teks && a.pengajarId === b.pengajarId && (a.jenis === 'bersama' || a.jenis === 'istirahat')
 
 /** Susun baris tabel untuk hari & jenjang terpilih. */

@@ -13,7 +13,7 @@
 import { useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { CalendarPlus, Copy, Layers, Pencil, Plus, Printer } from 'lucide-react'
+import { CalendarPlus, Copy, Layers, Pencil, Plus, Printer, UserRoundCheck } from 'lucide-react'
 import PageHeader from '@/app/components/shell/page-header'
 import LembarBawah from '@/app/components/shell/lembar-bawah'
 import TabPil from '@/app/components/shell/tab-pil'
@@ -27,11 +27,16 @@ import {
   keMenit,
   labelDurasi,
   labelJam,
+  labelTanggal,
   namaHari,
   rentangJam,
+  hariIso,
   susunTabel,
+  tambahHari,
+  tanggalHariDiMinggu,
   warnaBerikut,
   warnaDari,
+  type Badal,
   type Kelompok,
   type Pengajar,
   type Pertemuan,
@@ -41,11 +46,13 @@ import {
 } from '@/lib/jadwal/inti'
 import type { IsiJadwal, BentrokTampil, RingkasJadwal } from '@/lib/jadwal/server'
 import Pemilih, { KotakPesan, btnBahaya, btnKedua, btnUtama, inputCls, useSekarang } from './pemilih'
-import TabelJadwal, { KeteranganPengajar, NamaPengajar } from './tabel-jadwal'
+import TabelJadwal, { KeteranganPengajar, NamaPengajar, TandaBadal } from './tabel-jadwal'
 import {
   buatJadwal,
+  hapusBadal,
   hapusJadwal,
   hapusSlot,
+  simpanBadal,
   simpanInfoJadwal,
   simpanJenjang,
   simpanPengajar,
@@ -67,11 +74,23 @@ type Props = {
   bentrok: BentrokTampil[]
   sumberSalin: RingkasJadwal[]
   pertemuanPerMinggu: number
+  /** Hari ini (WIB), YYYY-MM-DD. */
+  hariIni: string
+  /** Badal minggu berjalan untuk jadwal ini. */
+  badal: Badal[]
+  /** false = tabel badal belum dibuat di database. */
+  badalSiap: boolean
 }
 
+type TargetSel = Pick<
+  SelTabel,
+  'slotId' | 'hari' | 'jenjangId' | 'jenis' | 'teks' | 'pengajarId' | 'manual' | 'selId' | 'pertemuanId' | 'badal'
+>
+
 type Edit =
-  | { jenis: 'sel'; sel: Pick<SelTabel, 'slotId' | 'hari' | 'jenjangId' | 'jenis' | 'teks' | 'pengajarId' | 'manual'> }
+  | { jenis: 'sel'; sel: TargetSel }
   | { jenis: 'slot'; slot: Slot | null }
+  | { jenis: 'badal'; sel: TargetSel }
   | { jenis: 'jenjang' }
   | { jenis: 'info' }
   | null
@@ -187,8 +206,16 @@ function JadwalAda(
     return arr.length ? arr : [1, 2, 3, 4, 5, 6]
   }, [isi.slot])
   const data = useMemo(
-    () => ({ slot: isi.slot, jenjang: isi.jenjang, sel: isi.sel, pola: isi.pola, mapel: isi.mapel, pertemuanMingguIni: p.pertemuanIni }),
-    [isi, p.pertemuanIni]
+    () => ({
+      slot: isi.slot,
+      jenjang: isi.jenjang,
+      sel: isi.sel,
+      pola: isi.pola,
+      mapel: isi.mapel,
+      pertemuanMingguIni: p.pertemuanIni,
+      badal: p.badal,
+    }),
+    [isi, p.pertemuanIni, p.badal]
   )
 
   // Filter jenjang (desktop). 'semua' = semua jenjang.
@@ -210,7 +237,7 @@ function JadwalAda(
     .filter((x) => !x.c.ok)
   const bentrokIni = p.bentrok.filter((b) => b.a.includes(p.labelKel) || b.b.includes(p.labelKel))
 
-  const bukaSel = (s: Pick<SelTabel, 'slotId' | 'hari' | 'jenjangId' | 'jenis' | 'teks' | 'pengajarId' | 'manual'>) =>
+  const bukaSel = (s: TargetSel) =>
     p.bolehEdit && p.setEdit({ jenis: 'sel', sel: s })
   const slotEdit = p.edit?.jenis === 'slot' ? p.edit.slot : null
 
@@ -311,6 +338,20 @@ function JadwalAda(
         </div>
       )}
 
+      {p.badal.length > 0 && (
+        <p className="text-sm text-ink-700 mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="qj-badal">
+            <b>Badal</b> {p.badal.length} sesi minggu ini
+          </span>
+          <span className="text-ink-500">
+            Sel bertanda badal hanya berlaku di tanggalnya; jadwal tetap tidak berubah.
+          </span>
+          <Link className="underline" href={`/institusi/${p.institusiId}/jadwal/badal`}>
+            Riwayat badal
+          </Link>
+        </p>
+      )}
+
       {/* Tablet & desktop */}
       <div className="qj-lebar">
         <div className="qj-wrap" tabIndex={0} aria-label="Tabel jadwal, geser untuk melihat hari lain">
@@ -353,6 +394,9 @@ function JadwalAda(
       {p.edit?.jenis === 'slot' && (
         <EditSlot key={slotEdit?.id ?? 'baru'} {...p} slot={slotEdit} hariList={hariList} tutup={() => p.setEdit(null)} />
       )}
+      {p.edit?.jenis === 'badal' && (
+        <EditBadal key={`badal-${p.edit.sel.selId ?? 'x'}-${p.edit.sel.pertemuanId ?? 'x'}`} {...p} target={p.edit.sel} tutup={() => p.setEdit(null)} />
+      )}
       {p.edit?.jenis === 'jenjang' && <EditJenjang {...p} tutup={() => p.setEdit(null)} />}
       {p.edit?.jenis === 'info' && <EditInfo {...p} tutup={() => p.setEdit(null)} />}
     </div>
@@ -378,7 +422,7 @@ function AgendaHP({
   pengajar: Map<number, Pengajar>
   sekarang: Date | null
   bolehEdit: boolean
-  onSel: (s: Pick<SelTabel, 'slotId' | 'hari' | 'jenjangId' | 'jenis' | 'teks' | 'pengajarId' | 'manual'>) => void
+  onSel: (s: TargetSel) => void
   onSlot: (s: Slot) => void
 }) {
   const hariIni = sekarang ? hariDariTanggal(sekarang) : null
@@ -465,7 +509,8 @@ function AgendaHP({
                 )}
               </span>
               <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-500">
-                {pj && <NamaPengajar p={pj} />}
+                {pj && (it.isi.badal ? <s className="qj-dicoret"><NamaPengajar p={pj} /></s> : <NamaPengajar p={pj} />)}
+                {it.isi.badal && <TandaBadal pengganti={pengajar.get(it.isi.badal.penggantiId)} />}
                 <span>{labelDurasi(it.slot.mulai, it.slot.selesai)}</span>
                 {bersama && !ist && <span>Semua jenjang</span>}
               </span>
@@ -484,6 +529,9 @@ function AgendaHP({
             teks: it.isi.teks,
             pengajarId: it.isi.pengajarId,
             manual: it.isi.manual,
+            selId: it.isi.selId,
+            pertemuanId: it.isi.pertemuanId,
+            badal: it.isi.badal,
           }
           return (
             <li key={it.slot.id} className="qj-agenda__item">
@@ -638,6 +686,7 @@ type PropsLembar = Props & {
   isi: IsiJadwal
   labelKel: string
   setPesan: (x: { jenis: 'peringatan' | 'error' | 'info'; teks: string[] } | null) => void
+  setEdit: (e: Edit) => void
   tutup: () => void
 }
 
@@ -704,7 +753,7 @@ export async function pastikanPengajar(institusiId: number, value: number | null
   return { ok: true as const, id: r.id ?? null }
 }
 
-function EditSel(p: PropsLembar & { target: Pick<SelTabel, 'slotId' | 'hari' | 'jenjangId' | 'jenis' | 'teks' | 'pengajarId' | 'manual'> }) {
+function EditSel(p: PropsLembar & { target: TargetSel }) {
   const t = p.target
   const slot = p.isi.slot.find((s) => s.id === t.slotId)!
   const jenjang = t.jenjangId ? p.isi.jenjang.find((j) => j.id === t.jenjangId) : null
@@ -816,6 +865,157 @@ function EditSel(p: PropsLembar & { target: Pick<SelTabel, 'slotId' | 'hari' | '
             setNamaLain={setNamaLain}
           />
         </div>
+        {error && <KotakPesan jenis="error">{error}</KotakPesan>}
+        {p.badalSiap && t.pengajarId && (t.selId || t.pertemuanId) && (
+          <div className="rounded-xl border border-line bg-cream-100 px-4 py-3">
+            <p className="text-sm font-medium text-ink-900">Pengajar berhalangan?</p>
+            <p className="text-xs text-ink-500 mt-0.5">
+              Catat <b>badal</b> (guru pengganti) untuk satu tanggal saja. Jadwal tetap di atas tidak berubah.
+            </p>
+            {t.badal && (
+              <p className="text-xs text-ink-700 mt-1.5">
+                Minggu ini ({labelTanggal(t.badal.tanggal)}) dibadal oleh{' '}
+                <b>{p.pengajar.find((x) => x.id === t.badal!.penggantiId)?.nama ?? 'pengganti'}</b>.
+              </p>
+            )}
+            <button
+              type="button"
+              className={`${btnKedua} mt-2`}
+              onClick={() => p.setEdit({ jenis: 'badal', sel: t })}
+            >
+              <UserRoundCheck size={16} aria-hidden /> {t.badal ? 'Ubah / batalkan badal' : 'Catat badal'}
+            </button>
+          </div>
+        )}
+      </div>
+    </LembarBawah>
+  )
+}
+
+// ============================================================
+// Lembar: badal (guru pengganti sementara)
+// ============================================================
+function EditBadal(p: PropsLembar & { target: TargetSel }) {
+  const t = p.target
+  const mapelUmum = !t.selId && !!t.pertemuanId
+  const slot = p.isi.slot.find((s) => s.id === t.slotId)
+  const jenjang = t.jenjangId ? p.isi.jenjang.find((j) => j.id === t.jenjangId) : null
+  const asli = p.pengajar.find((x) => x.id === t.pengajarId)
+  // Tanggal bawaan: badal yang ada, atau hari ini/berikutnya yang jatuh di hari sel ini.
+  const diMingguIni = tanggalHariDiMinggu(p.hariIni, t.hari)
+  const bawaan = t.badal?.tanggal ?? (mapelUmum || diMingguIni >= p.hariIni ? diMingguIni : tambahHari(diMingguIni, 7))
+  const [tanggal, setTanggal] = useState(bawaan)
+  const [penggantiId, setPenggantiId] = useState<number | null>(t.badal?.penggantiId ?? null)
+  const [namaLain, setNamaLain] = useState('')
+  const [alasan, setAlasan] = useState(t.badal?.alasan ?? '')
+  const [error, setError] = useState('')
+  const [pending, start] = useTransition()
+  const hariCocok = !!tanggal && hariIso(tanggal) === t.hari
+  const pilihan = p.pengajar.filter((x) => x.id !== t.pengajarId)
+
+  const simpan = () =>
+    start(async () => {
+      setError('')
+      if (!hariCocok) return setError(`Pilih tanggal yang jatuh di hari ${namaHari(t.hari)}.`)
+      const pj = await pastikanPengajar(p.institusiId, penggantiId, namaLain, p.pengajar)
+      if (!pj.ok) return setError(pj.error)
+      if (!pj.id) return setError('Pilih guru pengganti.')
+      const r = await simpanBadal(p.institusiId, {
+        selId: t.selId ?? null,
+        pertemuanId: t.selId ? null : t.pertemuanId ?? null,
+        tanggal,
+        penggantiId: pj.id,
+        alasan,
+      })
+      if (!r.ok) return setError(r.error)
+      p.setPesan({
+        jenis: r.peringatan?.length ? 'peringatan' : 'info',
+        teks: [`Badal dicatat untuk ${labelTanggal(tanggal)}.`, ...(r.peringatan ?? [])],
+      })
+      p.tutup()
+    })
+  const batalkan = () => {
+    if (!t.badal || !confirm(`Batalkan badal ${labelTanggal(t.badal.tanggal)}?`)) return
+    start(async () => {
+      const r = await hapusBadal(p.institusiId, t.badal!.id)
+      if (!r.ok) return setError(r.error)
+      p.setPesan({ jenis: 'info', teks: ['Badal dibatalkan.'] })
+      p.tutup()
+    })
+  }
+
+  return (
+    <LembarBawah
+      buka
+      tutup={p.tutup}
+      judul="Badal (guru pengganti)"
+      subjudul={`${t.teks || 'Sesi'} · ${namaHari(t.hari)} ${slot ? rentangJam(slot.mulai, slot.selesai) : ''}${jenjang ? ` · ${jenjang.nama}` : ''}`}
+      aksi={
+        <>
+          {t.badal && (
+            <button type="button" className={btnBahaya} disabled={pending} onClick={batalkan}>
+              Batalkan badal
+            </button>
+          )}
+          <button type="button" className={btnUtama} disabled={pending} onClick={simpan}>
+            {pending ? 'Menyimpan…' : 'Simpan badal'}
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="text-sm text-ink-700">
+          Pengajar asli: {asli ? <NamaPengajar p={asli} /> : '—'}
+        </div>
+        {mapelUmum ? (
+          <div className="text-sm">
+            <span className="block text-xs text-ink-500">Tanggal</span>
+            <span className="text-ink-900">{labelTanggal(tanggal)}</span>
+            <span className="block text-xs text-ink-500 mt-1">
+              Mapel umum bergiliran per minggu, jadi badal di sini untuk pertemuan minggu ini. Minggu lain: ganti pengajar di menu Mapel umum.
+            </span>
+          </div>
+        ) : (
+          <label className="block text-xs text-ink-500">
+            Tanggal ({namaHari(t.hari)})
+            <input
+              type="date"
+              className={`${inputCls} mt-1`}
+              value={tanggal}
+              min={tambahHari(p.hariIni, -60)}
+              onChange={(e) => setTanggal(e.target.value)}
+            />
+            {tanggal && !hariCocok && (
+              <span className="block mt-1 text-copper-600">
+                {labelTanggal(tanggal)} bukan hari {namaHari(t.hari)}.
+              </span>
+            )}
+          </label>
+        )}
+        <label className="block text-xs text-ink-500" htmlFor="badal-pengganti">
+          Guru pengganti
+        </label>
+        <div className="-mt-3">
+          <PilihPengajar
+            id="badal-pengganti"
+            value={penggantiId}
+            onChange={setPenggantiId}
+            pengajar={pilihan}
+            bolehTambah={p.bolehEdit}
+            namaLain={namaLain}
+            setNamaLain={setNamaLain}
+          />
+        </div>
+        <label className="block text-xs text-ink-500">
+          Alasan (opsional)
+          <input
+            className={`${inputCls} mt-1`}
+            value={alasan}
+            onChange={(e) => setAlasan(e.target.value)}
+            placeholder="Contoh: sakit, acara keluarga, tugas luar"
+            maxLength={200}
+          />
+        </label>
         {error && <KotakPesan jenis="error">{error}</KotakPesan>}
       </div>
     </LembarBawah>

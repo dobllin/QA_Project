@@ -177,3 +177,47 @@ test('isian awal: jam slot valid & urut', () => {
     akhir = keMenit(s.selesai)
   }
 })
+
+// ---------- badal ----------
+import { isoValid, tambahHari, hariIso, seninIso, mingguKeIso, tanggalHariDiMinggu, labelTanggal } from '../lib/jadwal/inti.ts'
+
+test('tanggal ISO: hari, Senin, tambah hari lintas bulan/tahun', () => {
+  assert.equal(hariIso('2026-12-09'), 3) // Rabu
+  assert.equal(hariIso('2026-12-13'), 7) // Ahad
+  assert.equal(seninIso('2026-12-13'), '2026-12-07')
+  assert.equal(seninIso('2026-12-07'), '2026-12-07')
+  assert.equal(tambahHari('2026-12-30', 3), '2027-01-02')
+  assert.equal(tanggalHariDiMinggu('2026-12-09', 1), '2026-12-07')
+  assert.equal(tanggalHariDiMinggu('2026-12-09', 6), '2026-12-12')
+  assert.ok(isoValid('2026-02-28'))
+  assert.ok(!isoValid('2026-02-30'))
+  assert.ok(!isoValid('14/12/2026'))
+  assert.match(labelTanggal('2026-12-14'), /^Senin, 14 Des/)
+})
+
+test('minggu ke- dari tanggal ISO (mulai semester hari Rabu → minggu mulai Senin)', () => {
+  assert.equal(mingguKeIso('2026-07-15', '2026-07-13'), 1)
+  assert.equal(mingguKeIso('2026-07-15', '2026-07-20'), 2)
+  assert.equal(mingguKeIso('2026-07-15', '2026-07-12'), null)
+  assert.equal(mingguKeIso(null, '2026-07-20'), null)
+})
+
+test('tabel: sel & mapel umum yang dibadal ditandai, tidak digabung', () => {
+  const d = {
+    ...data,
+    badal: [
+      { id: 1, tanggal: '2026-12-08', selId: 1, pertemuanId: null, pengajarAsliId: 7, penggantiId: 9, alasan: '' },
+      { id: 2, tanggal: '2026-12-07', selId: null, pertemuanId: 1, pengajarAsliId: 8, penggantiId: 9, alasan: 'sakit' },
+    ],
+  }
+  const baris = susunTabel(d, HARI6, jenjang).filter((b) => b.slot.id === 11)
+  const selasa = baris[0].sel.find((s) => s.hari === 2)
+  assert.equal(selasa.selId, 1)
+  assert.equal(selasa.badal?.penggantiId, 9)
+  assert.equal(selasa.pengajarId, 7) // pengajar asli tetap
+  const senin = baris[0].sel.find((s) => s.hari === 1)
+  assert.equal(senin.pertemuanId, 1)
+  assert.equal(senin.badal?.alasan, 'sakit')
+  // sel lain tidak ikut tertandai
+  assert.equal(baris[1].sel.find((s) => s.hari === 2).badal, undefined)
+})
