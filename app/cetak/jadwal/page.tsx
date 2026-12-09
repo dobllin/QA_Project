@@ -27,28 +27,30 @@ import TabelJadwal, { KeteranganPengajar } from '@/app/institusi/[id]/jadwal/tab
 
 export const metadata = { title: 'Cetak jadwal madrasah' }
 
+// Semua !important: postcss-cascade-layers menaikkan spesifisitas CSS aplikasi
+// (:not(#\#)...), jadi gaya cetak inline ini kalah tanpa !important.
 const GAYA = `
 @page { size: A4 landscape; margin: 8mm; }
-.cj-root { background: #d9d6cc; min-height: 100vh; padding: 16px 0; }
-.cj-kertas { width: 297mm; min-height: 210mm; margin: 0 auto; background: #fff; padding: 10mm; box-shadow: 0 4px 20px rgba(0,0,0,.15); }
-.cj-kertas .qj-wrap { max-height: none; overflow: visible; border-radius: 6px; }
-.cj-kertas .qj-tabel { min-width: 0; font-size: 10.5px; }
+.cj-root { background: #d9d6cc !important; min-height: 100vh !important; padding: 16px 0 !important; }
+.cj-kertas { width: 297mm !important; min-height: 210mm !important; margin: 0 auto !important; background: #fff !important; padding: 10mm !important; box-shadow: 0 4px 20px rgba(0,0,0,.15) !important; }
+.cj-kertas .qj-wrap { max-height: none !important; overflow: visible !important; border-radius: 6px !important; }
+.cj-kertas .qj-tabel { min-width: 0 !important; font-size: 10.5px !important; }
 .cj-kertas .qj-kiri, .cj-kertas .qj-tabel thead th { position: static !important; box-shadow: none !important; }
-.cj-kertas .qj-sel { min-height: 34px; padding: 4px 6px; gap: 2px; }
-.cj-kertas .qj-pengajar { font-size: 10px; }
-.cj-kertas .qj-tabel td.qj-hari { min-width: 0; }
-.cj-kertas .qj-jam-btn { min-height: 0; padding: 4px 6px; }
-.cj-kertas .qj-tabel tbody th, .cj-kertas .qj-tabel .qj-isi-kiri { padding: 4px 6px; }
-.cj-blok { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; margin-top: 10px; font-size: 11px; break-inside: avoid; }
-.cj-blok h3 { font-weight: 700; margin-bottom: 4px; font-size: 11.5px; }
-.cj-blok ul, .cj-blok ol { margin: 0; padding-left: 16px; }
-.cj-blok .grid { display: grid; gap: 4px; grid-template-columns: 1fr 1fr; }
+.cj-kertas .qj-sel { min-height: 34px !important; padding: 4px 6px !important; gap: 2px !important; }
+.cj-kertas .qj-pengajar { font-size: 10px !important; }
+.cj-kertas .qj-tabel td.qj-hari { min-width: 0 !important; }
+.cj-kertas .qj-jam-btn { min-height: 0 !important; padding: 4px 6px !important; }
+.cj-kertas .qj-tabel tbody th, .cj-kertas .qj-tabel .qj-isi-kiri { padding: 4px 6px !important; }
+.cj-blok { display: grid !important; grid-template-columns: 1.4fr 1fr 1fr !important; gap: 10px !important; margin-top: 10px !important; font-size: 11px !important; break-inside: avoid !important; }
+.cj-blok h3 { font-weight: 700 !important; margin-bottom: 4px !important; font-size: 11.5px !important; }
+.cj-blok ul, .cj-blok ol { margin: 0 !important; padding-left: 16px !important; }
+.cj-blok .grid { display: grid !important; gap: 4px !important; grid-template-columns: 1fr 1fr !important; }
 .cj-blok .grid li { padding: 3px 6px !important; }
-* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+* { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
 @media print {
   .cj-tanpa-cetak { display: none !important; }
-  .cj-root { padding: 0; background: #fff; }
-  .cj-kertas { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  .cj-root { padding: 0 !important; background: #fff !important; }
+  .cj-kertas { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
   .qa-logo__ring { animation: none !important; }
 }
 `

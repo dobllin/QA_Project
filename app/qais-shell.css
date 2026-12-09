@@ -816,7 +816,7 @@ a.qa-card.qa-action { display: flex; }
 .qj-c-semua { left: 0; width: 176px; min-width: 176px; }
 .qj-tabel tbody th, .qj-tabel .qj-isi-kiri { padding: 8px 10px; font-weight: 500; color: var(--color-ink-900); }
 .qj-tabel .qj-semua { color: var(--color-ink-500); font-weight: 400; font-style: italic; }
-.qj-tabel td.qj-hari { min-width: 140px; height: 1px; }
+.qj-tabel td.qj-hari { min-width: 112px; height: 1px; }
 /* Tablet: cukup kolom Jam yang menempel supaya ruang hari tidak sempit. */
 @media (min-width: 769px) and (max-width: 1100px) {
   .qj-c-jenjang, .qj-c-kelas, .qj-c-durasi, .qj-c-semua { position: static; box-shadow: none; }
