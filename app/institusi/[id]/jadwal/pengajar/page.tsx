@@ -1,8 +1,8 @@
 // ============================================================
 // FILE: app/institusi/[id]/jadwal/pengajar/page.tsx
 //
-// Data pengajar jadwal (admin): warna, mapel diampu, pengajar lain,
-// dan hak edit jadwal untuk guru.
+// Data pengajar jadwal: warna, mapel diampu, pengajar lain.
+// Semua guru boleh mengubah; menghapus pengajar khusus admin.
 // ============================================================
 
 import { redirect } from 'next/navigation'
@@ -20,9 +20,9 @@ export default async function PengajarPage({ params }: { params: Promise<{ id: s
   } catch {
     redirect(`/institusi/${institusiId}`)
   }
-  if (!akses.isAdmin) redirect(`/institusi/${institusiId}/jadwal`)
+  if (!akses.bolehEdit) redirect(`/institusi/${institusiId}/jadwal`)
 
-  const { siap, pengaturan, error } = await muatPengaturan(institusiId)
+  const { siap, error } = await muatPengaturan(institusiId)
   if (!siap) {
     return (
       <div className="max-w-2xl">
@@ -36,10 +36,10 @@ export default async function PengajarPage({ params }: { params: Promise<{ id: s
   return (
     <PengajarClient
       institusiId={institusiId}
+      isAdmin={akses.isAdmin}
       pengajar={pengajar.map((x) => ({
         ...x,
         peran: x.userId ? peran.get(x.userId) ?? [] : [],
-        bolehEdit: !!x.userId && pengaturan.editorIds.includes(x.userId),
       }))}
     />
   )

@@ -11,27 +11,17 @@ import PageHeader from '@/app/components/shell/page-header'
 import LembarBawah from '@/app/components/shell/lembar-bawah'
 import { WARNA, warnaBerikut, warnaDari, type Pengajar } from '@/lib/jadwal/inti'
 import { KotakPesan, btnBahaya, btnKedua, btnUtama, inputCls } from '../pemilih'
-import { hapusPengajar, setHakEdit, simpanPengajar } from '../actions'
+import { hapusPengajar, simpanPengajar } from '../actions'
 
-type Item = Pengajar & { peran: string[]; bolehEdit: boolean }
+type Item = Pengajar & { peran: string[] }
 
-export default function PengajarClient({ institusiId, pengajar }: { institusiId: number; pengajar: Item[] }) {
+export default function PengajarClient({ institusiId, isAdmin, pengajar }: { institusiId: number; isAdmin: boolean; pengajar: Item[] }) {
   const [edit, setEdit] = useState<Item | 'baru' | null>(null)
-  const [error, setError] = useState('')
-  const [pending, start] = useTransition()
   const akun = pengajar.filter((x) => x.userId)
   const lain = pengajar.filter((x) => !x.userId)
 
-  const toggleHak = (x: Item) =>
-    start(async () => {
-      setError('')
-      const r = await setHakEdit(institusiId, x.userId!, !x.bolehEdit)
-      if (!r.ok) setError(r.error)
-    })
-
   const kartu = (x: Item, i: number) => {
     const w = warnaDari(x.warna)
-    const admin = x.peran.includes('admin')
     return (
       <li key={x.id} className="qa-card p-4 qa-rise flex flex-col gap-3" style={{ ['--i' as string]: Math.min(i, 8) }}>
         <div className="flex items-start gap-3">
@@ -54,13 +44,6 @@ export default function PengajarClient({ institusiId, pengajar }: { institusiId:
           <button type="button" className={btnKedua} onClick={() => setEdit(x)}>
             Ubah
           </button>
-          {x.userId && !admin && (
-            <label className="inline-flex items-center gap-2 min-h-[44px] text-sm text-ink-700 cursor-pointer">
-              <input type="checkbox" className="w-5 h-5 accent-forest-700" checked={x.bolehEdit} disabled={pending} onChange={() => toggleHak(x)} />
-              Boleh edit jadwal
-            </label>
-          )}
-          {admin && <span className="text-xs text-ink-500">Admin: otomatis boleh edit</span>}
         </div>
       </li>
     )
@@ -79,11 +62,6 @@ export default function PengajarClient({ institusiId, pengajar }: { institusiId:
           </button>
         }
       />
-      {error && (
-        <div className="mb-4">
-          <KotakPesan jenis="error">{error}</KotakPesan>
-        </div>
-      )}
       <h2 className="font-display text-lg text-ink-900 mb-3">Akun guru ({akun.length})</h2>
       {akun.length ? (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 mb-8">{akun.map(kartu)}</ul>
@@ -101,14 +79,15 @@ export default function PengajarClient({ institusiId, pengajar }: { institusiId:
         </p>
       )}
       <p className="text-xs text-ink-500 mt-8">
-        Guru yang diberi “Boleh edit jadwal” bisa mengubah isi jadwal, mapel umum, dan keterangan. Data pengajar & pengaturan tetap
-        khusus admin. <Link className="underline" href={`/institusi/${institusiId}/jadwal/mapel`}>Pengaturan aturan mapel umum</Link>
+        Semua ustadz/ustadzah bisa membuat dan mengubah jadwal, mapel umum, pengajar, dan keterangan. Menghapus jadwal, menghapus
+        pengajar, dan pengaturan aturan tetap khusus admin. <Link className="underline" href={`/institusi/${institusiId}/jadwal/mapel`}>Pengaturan aturan mapel umum</Link>
       </p>
 
       {edit && (
         <EditPengajar
           key={edit === 'baru' ? 'baru' : edit.id}
           institusiId={institusiId}
+          bolehHapus={isAdmin}
           item={edit === 'baru' ? null : edit}
           warnaAwal={warnaBerikut(pengajar.map((x) => x.warna))}
           tutup={() => setEdit(null)}
@@ -120,11 +99,13 @@ export default function PengajarClient({ institusiId, pengajar }: { institusiId:
 
 function EditPengajar({
   institusiId,
+  bolehHapus,
   item,
   warnaAwal,
   tutup,
 }: {
   institusiId: number
+  bolehHapus: boolean
   item: Item | null
   warnaAwal: string
   tutup: () => void
@@ -158,7 +139,7 @@ function EditPengajar({
       subjudul={akun ? 'Akun guru — nama mengikuti profil akun' : 'Pengajar tanpa akun'}
       aksi={
         <>
-          {item && !akun && (
+          {item && !akun && bolehHapus && (
             <button type="button" className={btnBahaya} disabled={pending} onClick={hapus}>
               Hapus
             </button>

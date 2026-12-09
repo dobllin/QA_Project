@@ -5,8 +5,8 @@
 //
 // Semua perubahan jadwal madrasah & mapel umum.
 //  - Edit jadwal (slot, sel, jenjang, mapel, pola, pertemuan, blok
-//    pendukung): admin + guru yang diberi hak edit.
-//  - Pengaturan, hak edit guru, data pengajar: admin saja.
+//    pendukung, pengajar): admin + semua ustadz/ustadzah.
+//  - Hapus jadwal, hapus pengajar, pengaturan aturan: admin saja.
 // Aturan "N pertemuan per minggu" & bentrok pengajar: PERINGATAN
 // (tetap tersimpan) kecuali pengaturan aturan = 'blokir'.
 // ============================================================
@@ -478,7 +478,7 @@ export async function simpanPengajar(
   input: { id?: number; nama: string; warna: string; mapel: string }
 ) {
   return jalan(async () => {
-    await cekAdminJadwal(institusiId)
+    await cekEditJadwal(institusiId)
     if (!WARNA.some((w) => w.key === input.warna)) throw new Error('Warna tidak valid.')
     const mapel = teks(input.mapel, 200, 'Mapel diampu')
     const nama = teks(input.nama, 120, 'Nama')
@@ -538,36 +538,6 @@ export async function simpanPengaturan(
         .from('jadwal_pengaturan')
         .upsert(
           { institusi_id: institusiId, pertemuan_per_minggu: n, aturan: input.aturan, minggu_per_semester: w, updated_at: new Date().toISOString() },
-          { onConflict: 'institusi_id' }
-        )
-    )
-    segarkan(institusiId)
-    return {}
-  })
-}
-
-export async function setHakEdit(institusiId: number, userId: string, boleh: boolean) {
-  return jalan(async () => {
-    await cekAdminJadwal(institusiId)
-    const admin = db()
-    const anggota = await admin.from('user_institusi').select('user_id').eq('institusi_id', institusiId).eq('user_id', userId).limit(1)
-    if (!anggota.data?.length) throw new Error('Guru tidak ditemukan di institusi ini.')
-    const { pengaturan } = await muatPengaturan(institusiId)
-    const set = new Set(pengaturan.editorIds)
-    if (boleh) set.add(userId)
-    else set.delete(userId)
-    cek(
-      await admin
-        .from('jadwal_pengaturan')
-        .upsert(
-          {
-            institusi_id: institusiId,
-            pertemuan_per_minggu: pengaturan.pertemuanPerMinggu,
-            aturan: pengaturan.aturan,
-            minggu_per_semester: pengaturan.mingguPerSemester,
-            editor_ids: Array.from(set),
-            updated_at: new Date().toISOString(),
-          },
           { onConflict: 'institusi_id' }
         )
     )

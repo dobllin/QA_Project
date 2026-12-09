@@ -136,6 +136,7 @@ export function menuInstitusi(opts: { institusiId: number; isAdmin: boolean; ist
           { label: 'Jadwal madrasah', href: `${base}/jadwal` },
           { label: 'Jadwal saya', href: `${base}/jadwal/saya` },
           { label: 'Mapel umum', href: `${base}/jadwal/mapel` },
+          { label: 'Pengajar', href: `${base}/jadwal/pengajar` },
           { label: 'Info & catatan', href: `${base}/jadwal/info` },
         ],
   })

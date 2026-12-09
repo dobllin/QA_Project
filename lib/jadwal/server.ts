@@ -45,7 +45,7 @@ export type AksesJadwal = {
   nama: string
   isAdmin: boolean
   isSuper: boolean
-  /** Admin, atau guru yang diberi hak edit. */
+  /** Admin dan semua ustadz/ustadzah. */
   bolehEdit: boolean
 }
 
@@ -97,13 +97,14 @@ export async function cekAksesJadwal(institusiId: number): Promise<AksesJadwal> 
   if (daftar.includes('admin')) return { userId: user.id, nama, isAdmin: true, isSuper: false, bolehEdit: true }
   if (!daftar.some((p) => p === 'ustadz' || p === 'ustadzah')) throw new Error('Tidak punya akses ke jadwal institusi ini.')
 
-  const { pengaturan } = await muatPengaturan(institusiId)
-  return { userId: user.id, nama, isAdmin: false, isSuper: false, bolehEdit: pengaturan.editorIds.includes(user.id) }
+  // Semua guru boleh membuat & mengisi jadwal. Hapus jadwal, hapus pengajar,
+  // dan pengaturan aturan tetap khusus admin (cekAdminJadwal).
+  return { userId: user.id, nama, isAdmin: false, isSuper: false, bolehEdit: true }
 }
 
 export async function cekEditJadwal(institusiId: number) {
   const akses = await cekAksesJadwal(institusiId)
-  if (!akses.bolehEdit) throw new Error('Kamu belum diberi hak mengedit jadwal. Hubungi admin institusi.')
+  if (!akses.bolehEdit) throw new Error('Kamu tidak punya hak mengedit jadwal.')
   return akses
 }
 export async function cekAdminJadwal(institusiId: number) {

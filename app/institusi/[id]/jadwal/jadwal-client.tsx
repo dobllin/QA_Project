@@ -158,7 +158,7 @@ function JadwalKosong(p: Props & { labelKel: string }) {
           )}
         </>
       ) : (
-        <p className="text-sm text-ink-500">Jadwal belum dibuat admin.</p>
+        <p className="text-sm text-ink-500">Jadwal belum dibuat.</p>
       )}
     </div>
   )
@@ -811,7 +811,7 @@ function EditSel(p: PropsLembar & { target: Pick<SelTabel, 'slotId' | 'hari' | '
             value={pengajarId}
             onChange={setPengajarId}
             pengajar={p.pengajar}
-            bolehTambah={p.isAdmin}
+            bolehTambah={p.bolehEdit}
             namaLain={namaLain}
             setNamaLain={setNamaLain}
           />
