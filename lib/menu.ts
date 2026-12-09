@@ -29,6 +29,7 @@ export type IkonMenu =
   | 'target'
   | 'recap'
   | 'pengaturan'
+  | 'jadwal'
 
 export type SubMenu = { label: string; href: string }
 
@@ -64,6 +65,7 @@ export function menuSuperAdmin(): MenuItem[] {
     { label: 'Pengguna', href: '/super/pengguna', ikon: 'pengguna' },
     { label: 'Institusi', href: '/super/institusi', ikon: 'institusi' },
     { label: 'Perangkat ajar', labelPendek: 'Perangkat', href: '/super/perangkat', ikon: 'perangkat' },
+    { label: 'Jadwal madrasah', labelPendek: 'Jadwal', href: '/super/jadwal', ikon: 'jadwal' },
   ]
 }
 
@@ -118,6 +120,25 @@ export function menuInstitusi(opts: { institusiId: number; isAdmin: boolean; ist
           ],
         }
   )
+  menu.push({
+    label: 'Jadwal',
+    href: `${base}/jadwal`,
+    ikon: 'jadwal',
+    anak: isAdmin
+      ? [
+          { label: 'Jadwal madrasah', href: `${base}/jadwal` },
+          { label: 'Mapel umum', href: `${base}/jadwal/mapel` },
+          { label: 'Pengajar', href: `${base}/jadwal/pengajar` },
+          { label: 'Info & catatan', href: `${base}/jadwal/info` },
+          { label: 'Jadwal saya', href: `${base}/jadwal/saya` },
+        ]
+      : [
+          { label: 'Jadwal madrasah', href: `${base}/jadwal` },
+          { label: 'Jadwal saya', href: `${base}/jadwal/saya` },
+          { label: 'Mapel umum', href: `${base}/jadwal/mapel` },
+          { label: 'Info & catatan', href: `${base}/jadwal/info` },
+        ],
+  })
   menu.push({ label: 'Target', href: `${base}/target`, ikon: 'target' })
   if (istilah.isPondok) {
     menu.push({ label: 'Recap poin', labelPendek: 'Recap', href: `${base}/recap`, ikon: 'recap' })

@@ -4,6 +4,7 @@ import {
   BookOpenCheck,
   Building2,
   CalendarCheck,
+  CalendarDays,
   FileText,
   GraduationCap,
   LayoutDashboard,
@@ -30,6 +31,7 @@ export const IKON: Record<IkonMenu, LucideIcon> = {
   target: Target,
   recap: Trophy,
   pengaturan: Settings,
+  jadwal: CalendarDays,
 }
 
 export const IkonStat = BarChart3
