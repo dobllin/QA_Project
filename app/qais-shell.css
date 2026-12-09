@@ -976,11 +976,12 @@ button.qj-kartu { cursor: pointer; }
 /* ---------- Jadwal: badal (pengganti sementara) ---------- */
 .qj-badal {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 4px;
   margin-top: 2px;
-  padding: 1px 7px;
-  border-radius: 999px;
+  padding: 2px 7px;
+  border-radius: 8px;
   background: #fbf1d9;
   color: #6b4a0e;
   font-size: 11px;
@@ -989,4 +990,7 @@ button.qj-kartu { cursor: pointer; }
   width: fit-content;
 }
 .qj-badal b { font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; font-size: 10px; }
-.qj-dicoret { text-decoration: line-through; text-decoration-color: rgba(107, 74, 14, 0.6); opacity: 0.75; }
+/* text-decoration tidak menembus inline-flex → pasang juga di anaknya. */
+.qj-dicoret,
+.qj-dicoret .qj-pengajar { text-decoration: line-through; text-decoration-color: rgba(107, 74, 14, 0.6); }
+.qj-dicoret { opacity: 0.75; }
